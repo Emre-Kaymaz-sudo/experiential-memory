@@ -1,0 +1,305 @@
+"""Write local source, episode and hypothesis notes; read them with oku_kayit().
+
+db_record is a single JSON-valued YAML property. The visible managed text is
+verified against it. User annotations can follow the generated note. Episodes
+acquire dated source links by append; original quotes and hypotheses are immutable.
+"""
+
+import hashlib
+import json
+import os
+import re
+import tempfile
+from contextlib import contextmanager
+from datetime import datetime, timezone
+from pathlib import Path
+
+
+ROOT = Path("notes/Kendimi Tanıma")
+LAYERS = {"source": "Kaynaklar", "episode": "Deneyimler", "interpretation": "Çıkarımlar"}
+SOURCE_ID = r"db-k-[0-9a-f]{24}-[0-9a-f]{24}"
+
+
+def _json(value):
+    return json.dumps(value, ensure_ascii=True, sort_keys=True, separators=(",", ":"), allow_nan=False)
+
+
+def _hash(*parts):
+    return hashlib.sha256(_json(parts).encode("ascii")).hexdigest()[:24]
+
+
+def _required(obj, key, single_line=False):
+    value = obj.get(key)
+    if not isinstance(value, str) or not value.strip() or "\0" in value:
+        raise ValueError(f"{key} alanı dolu metin olmalı")
+    if single_line and (len(value.splitlines()) != 1 or any(ord(c) < 32 for c in value)):
+        raise ValueError(f"{key} tek satır olmalı")
+    return value
+
+
+def _key(obj, key):
+    value = _required(obj, key, single_line=True)
+    if value in {".", ".."} or any(c in value for c in "/\\"):
+        raise ValueError(f"{key} dosya yolu olamaz")
+    return value
+
+
+def _utc(value):
+    if not isinstance(value, str):
+        raise ValueError("Zaman alanı ISO 8601 saat dilimli metin olmalı")
+    dt = datetime.fromisoformat(value)
+    if dt.utcoffset() is None:
+        raise ValueError("Zaman alanında saat dilimi bulunmalı")
+    return dt.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+def _id(record):
+    project = record["project"]
+    if record["type"] == "source":
+        identity = _hash(project, record["thread_id"], record["message_id"])
+        version = _hash(record["speaker"], record["sent_at"], record["text"])
+        return f"db-k-{identity}-{version}"
+    if record["type"] == "episode":
+        return "db-d-" + _hash(project, record["episode_id"])
+    return "db-c-" + _hash(project, record["episode_id"], record["interpretation_id"], record["source_ids"])
+
+
+def _relative(kind, record_id):
+    return ROOT / LAYERS[kind] / (record_id + ".md")
+
+
+def _safe(vault, relative):
+    path = vault
+    for part in relative.parts:
+        path = path / part
+        if path.is_symlink() or (hasattr(path, "is_junction") and path.is_junction()):
+            raise ValueError(f"Bağlantılı kayıt yolu: {relative}")
+    if not path.resolve().is_relative_to(vault):
+        raise ValueError("Kayıt kasa dışında")
+    if path.is_file() and path.stat().st_nlink > 1:
+        raise ValueError("Birden fazla konuma bağlı kayıt dosyası")
+    return path
+
+
+def _link(kind, record_id, label):
+    path = _relative(kind, record_id).with_suffix("").as_posix()
+    anchor = "#^mesaj" if kind == "source" else ""
+    return f"[[{path}{anchor}|{label}]]"
+
+
+def _quoted(text):
+    # Display literal Markdown without allowing a user message to embed other notes.
+    fence = "`" * max(3, 1 + max((len(m) for m in re.findall(r"`+", text)), default=0))
+    lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    return "\n".join("> " + line for line in [fence, *lines, fence])
+
+
+def _inline_code(text):
+    fence = "`" * (1 + max((len(m) for m in re.findall(r"`+", text)), default=0))
+    return f"{fence} {text} {fence}"
+
+
+def _body(record):
+    if record["type"] == "source":
+        return (f"# Kullanıcı mesajı\n\n**Konuşmacı** · Kullanıcı\n\n"
+                f"**Sohbet kimliği** · {_inline_code(record['thread_id'])}\n\n"
+                f"**Mesaj kimliği** · {_inline_code(record['message_id'])}\n\n"
+                f"**Gönderim zamanı** · {record['sent_at']}\n\n{_quoted(record['text'])}\n\n^mesaj\n")
+    if record["type"] == "episode":
+        return f"# {record['title']}\n\n**Deneyim kaydı** · İlişkilendirilen kullanıcı mesajları\n"
+    episode = _id({"type": "episode", **{k: record[k] for k in ("project", "episode_id")}})
+    body = (f"# Model yorumu · hipotez\n\n{_quoted(record['text'])}\n\n"
+            f"**İşlev** · {record['ring']}\n")
+    if "criterion" in record:
+        body += f"\n**Ölçüt** · {record['criterion']}\n"
+    links = [_link("source", key, f"Dayanak {i}") for i, key in enumerate(record["source_ids"], 1)]
+    return body + "\n" + _link("episode", episode, "İlgili deneyim") + "\n\n" + " · ".join(links) + "\n"
+
+
+def _properties(record):
+    props = {"id": record["id"], "kind": "note", "project": record["project"],
+             "visibility": "private", "remote_allowed": False}
+    if record["type"] == "interpretation":
+        props.update(author="model", status="hypothesis")
+    return props
+
+
+def _render(record):
+    header = {**_properties(record), "db_record": record}
+    return "---\n" + "".join(f"{k}: {_json(v)}\n" for k, v in header.items()) + "---\n" + _body(record)
+
+
+_LINK_PREFIX = re.escape((ROOT / LAYERS["source"]).as_posix() + "/")
+MEMBER = re.compile(r"^- \[\[" + _LINK_PREFIX + "(" + SOURCE_ID +
+                    r")#\^mesaj\|Kullanıcı mesajı\]\] %%db-member ([0-9TZ:.-]+)%%$", re.MULTILINE)
+
+
+def oku_kayit(path: Path) -> dict:
+    """Read an intact managed Markdown note. Unmanaged or edited records raise ValueError."""
+    path = Path(path).absolute()
+    if path.parent.name not in LAYERS.values() or path.parent.parent.parts[-len(ROOT.parts):] != ROOT.parts:
+        raise ValueError("Deneyim kaydı klasörü dışında")
+    vault = path.parents[len(ROOT.parts) + 1].resolve()
+    _safe(vault, path.relative_to(path.parents[len(ROOT.parts) + 1]))
+    content = path.read_text(encoding="utf-8-sig")
+    head, sep, body = content.partition("\n---\n")
+    if not sep or not head.startswith("---\n"):
+        raise ValueError(f"Geçersiz kayıt başlığı: {path.name}")
+    # Only inspect our properties. Additional user-managed frontmatter is preserved.
+    header = {}
+    known = {"id", "kind", "project", "visibility", "remote_allowed", "db_record",
+             "author", "status", "trust", "trusted"}
+    for line in head.splitlines()[1:]:
+        key, colon, value = line.partition(":")
+        if colon and key in known:
+            if key in header:
+                raise ValueError(f"Tekrarlanan özellik: {key}")
+            try:
+                header[key] = json.loads(value.strip())
+            except json.JSONDecodeError:
+                header[key] = value.strip()
+    try:
+        if (header.get("trust", "trusted") != "trusted" or header.get("trusted", True) is not True
+                or header.get("status") == "untrusted"):
+            raise ValueError(f"Güvenilmeyen kayıt: {path.name}")
+        record = header["db_record"]
+        kind = record["type"]
+        if (_id(record) != record["id"] or path.stem != record["id"] or path.parent.name != LAYERS[kind]
+                or record["schema"] != 1 or any(header.get(k) != v for k, v in _properties(record).items())
+                or header["remote_allowed"] is not False or not body.startswith(_body(record))):
+            raise ValueError(f"Üretilen kayıt değişmiş: {path.name}")
+        _utc(record["created_at"])
+        if kind == "interpretation" and (record["author"], record["status"]) != ("model", "hypothesis"):
+            raise ValueError("Geçersiz yorum sahibi veya türü")
+    except (KeyError, TypeError, AttributeError) as exc:
+        raise ValueError(f"Geçersiz deneyim kaydı: {path.name}") from exc
+    result = {**record, "visibility": header["visibility"], "remote_allowed": header["remote_allowed"]}
+    if kind == "source":
+        result.update(anchor="mesaj", source_ref=path.relative_to(vault).as_posix() + "#^mesaj")
+    if kind == "episode":
+        members = {}
+        for source, added_at in MEMBER.findall(body):
+            members.setdefault(source, _utc(added_at))
+        result.update(source_ids=list(members), source_added_at=members)
+    return result
+
+
+def _source_ids(spec, source_id):
+    extra = spec.get("evidence", [])
+    if not isinstance(extra, list) or any(not isinstance(s, str) or not re.fullmatch(SOURCE_ID, s) for s in extra):
+        raise ValueError("evidence mevcut kaynak kimliklerinin listesi olmalı")
+    return [source_id, *sorted(set(extra) - {source_id})]
+
+
+def _record(kind, project, created_at, **fields):
+    record = dict(schema=1, type=kind, project=project, created_at=created_at, **fields)
+    record["id"] = _id(record)
+    return record
+
+
+def _records(data, timestamp):
+    project = _key({"project": data.get("project", "deneyim-bellegi")}, "project")
+    msg, ep = data.get("source"), data.get("episode")
+    if not isinstance(msg, dict) or not isinstance(ep, dict):
+        raise ValueError("source ve episode gerekli")
+    if msg.get("speaker") != "user":
+        raise ValueError("Kaynak konuşmacısı kullanıcı olmalı")
+    source = _record("source", project, timestamp, thread_id=_key(msg, "thread_id"),
+                     message_id=_key(msg, "message_id"), sent_at=_utc(msg.get("sent_at")),
+                     speaker="user", text=_required(msg, "text"))
+    episode = _record("episode", project, timestamp, episode_id=_key(ep, "id"),
+                      title=_required(ep, "title", single_line=True))
+    records = [source, episode]
+    if "interpretation" in data and data["interpretation"] is not None:
+        spec = data["interpretation"]
+        if not isinstance(spec, dict):
+            raise ValueError("interpretation nesne olmalı")
+        if spec.get("author", "model") != "model" or spec.get("status", "hypothesis") != "hypothesis":
+            raise ValueError("Model yorumu yalnız hipotez olarak yazılabilir")
+        criterion = {"criterion": _required(spec, "criterion", True)} if "criterion" in spec else {}
+        records.append(_record("interpretation", project, timestamp, episode_id=episode["episode_id"],
+                               interpretation_id=_key(spec, "id"), text=_required(spec, "text"),
+                               ring=_required(spec, "ring", True), author="model", status="hypothesis",
+                               source_ids=_source_ids(spec, source["id"]), **criterion))
+    return records
+
+
+@contextmanager
+def _lock(path):
+    # The OS releases the lock when a writer exits, including process crashes.
+    with path.open("a+b") as stream:
+        stream.seek(0)
+        if os.name == "nt":
+            import msvcrt
+            msvcrt.locking(stream.fileno(), msvcrt.LK_LOCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(stream, fcntl.LOCK_EX)
+        yield
+
+
+def _create(path, contents):
+    # Publish a fully flushed file without overwriting a user-created name collision.
+    with tempfile.NamedTemporaryFile(dir=path.parent, prefix=".db-", suffix=".tmp", delete=False) as temp:
+        staged = Path(temp.name)
+        try:
+            temp.write(contents.encode("utf-8"))
+            temp.flush()
+            os.fsync(temp.fileno())
+        except BaseException:
+            temp.close()
+            staged.unlink(missing_ok=True)
+            raise
+    try:
+        if os.name == "nt":
+            os.rename(staged, path)
+        else:
+            os.link(staged, path)
+    finally:
+        staged.unlink(missing_ok=True)
+
+
+def kaydet(vault: Path, data: dict) -> dict:
+    """Materialize a turn, returning vault-relative paths and a permanent source block reference."""
+    if not isinstance(data, dict):
+        raise ValueError("Kayıt bir nesne olmalı")
+    vault = Path(vault).resolve(strict=True)
+    timestamp = _utc(data.get("recorded_at", datetime.now(timezone.utc).isoformat()))
+    records = _records(data, timestamp)
+    source, episode = records[:2]
+    paths = {r["type"]: _safe(vault, _relative(r["type"], r["id"])) for r in records}
+    lock_path = _safe(vault, ROOT / ".db-kayit.lock")
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    with _lock(lock_path):
+        # Validate all existing evidence and immutable content before materializing any part.
+        existing = {}
+        for r in records:
+            path = paths[r["type"]]
+            if path.exists():
+                old = oku_kayit(path)
+                if any(old[k] != v for k, v in r.items() if k != "created_at"):
+                    raise ValueError(f"Aynı kimlikle farklı kayıt: {path.name}")
+                existing[r["type"]] = old
+        if len(records) == 3:
+            for key in records[2]["source_ids"][1:]:
+                evidence_path = _safe(vault, _relative("source", key))
+                if not evidence_path.is_file() or oku_kayit(evidence_path)["project"] != source["project"]:
+                    raise ValueError(f"Bu projede geçerli kaynak bulunamadı: {key}")
+        line = f"- {_link('source', source['id'], 'Kullanıcı mesajı')} %%db-member {timestamp}%%\n"
+        for r in records:
+            kind = r["type"]
+            path = paths[kind]
+            if kind not in existing:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                _create(path, _render(r) + ("\n" + line if kind == "episode" else ""))
+            elif kind == "episode" and source["id"] not in existing[kind]["source_ids"]:
+                # Only append; keep all concurrent external annotations and earlier bytes.
+                with path.open("ab") as stream:
+                    stream.write(("\n" + line).encode("utf-8"))
+                    stream.flush()
+                    os.fsync(stream.fileno())
+    result = {kind + "_path": path.relative_to(vault).as_posix() for kind, path in paths.items()}
+    result.update(source_id=source["id"], source_ref=result["source_path"] + "#^mesaj")
+    if len(records) == 3:
+        result["interpretation_id"] = records[2]["id"]
+    return result

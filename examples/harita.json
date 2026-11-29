@@ -1,0 +1,19 @@
+{
+  "source": {
+    "thread_id": "kurgu-yuruyus",
+    "message_id": "ornek-2",
+    "sent_at": "2026-04-03T16:40:00Z",
+    "speaker": "user",
+    "text": "Yürüyüşte suya dayanıklı haritayı aldım çünkü yağmurda da dönüş yolunu okuyabilmem gerekiyordu."
+  },
+  "episode": {
+    "id": "yuruyus-haritasi",
+    "title": "Yürüyüş haritası seçimi"
+  },
+  "interpretation": {
+    "id": "harita-okuma",
+    "ring": "Değer biçme",
+    "criterion": "ıslandıktan sonra okunabilirlik",
+    "text": "Haritanın yağmur altında okunabilir kalması bu seçimde etkili görünüyor."
+  }
+}

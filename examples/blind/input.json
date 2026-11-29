@@ -1,0 +1,152 @@
+{
+  "sources": [
+    {
+      "id": "S01",
+      "chat": "radyo",
+      "sent_at": "2025-03-04T10:00:00+03:00",
+      "text": "Radyo tiyatrosunda fırtına için üç farklı ses kaydettim."
+    },
+    {
+      "id": "S02",
+      "chat": "radyo",
+      "sent_at": "2025-03-04T10:12:00+03:00",
+      "text": "Konuşmalar anlaşılır kalsın diye daha hafif yağmur sesini seçtim."
+    },
+    {
+      "id": "S03",
+      "chat": "baski",
+      "sent_at": "2025-03-05T12:00:00+03:00",
+      "text": "Linol baskı atölyesinde iki afiş taslağını aynı kâğıda bastım."
+    },
+    {
+      "id": "S04",
+      "chat": "baski",
+      "sent_at": "2025-03-05T12:11:00+03:00",
+      "text": "Başlık uzaktan okunuyordu. O yüzden geniş harf aralığı olan taslakla devam ettim."
+    },
+    {
+      "id": "S05",
+      "chat": "yuruyus",
+      "sent_at": "2025-03-06T14:00:00+03:00",
+      "text": "Kıyı yürüyüşünün başında iki rotanın tabelasına baktım."
+    },
+    {
+      "id": "S06",
+      "chat": "yuruyus",
+      "sent_at": "2025-03-06T14:18:00+03:00",
+      "text": "Son tekneye yetişmek için kısa rotayı seçtim."
+    },
+    {
+      "id": "S07",
+      "chat": "atolye",
+      "sent_at": "2025-03-07T15:00:00+03:00",
+      "text": "Atölyede fırçaları ve iki kavanozu ayrı rafa koydum."
+    }
+  ],
+  "holdouts": [
+    {
+      "id": "H01",
+      "chat": "radyo",
+      "sent_at": "2025-03-12T09:00:00+03:00"
+    }
+  ],
+  "wiki": [
+    {
+      "text": "Üç fırtına ses kaydı var.",
+      "sources": [
+        "S01"
+      ]
+    },
+    {
+      "text": "Radyo tiyatrosunda hafif yağmur kaydı seçildi.",
+      "sources": [
+        "S02"
+      ]
+    },
+    {
+      "text": "Linol baskıda iki afiş taslağı karşılaştırıldı.",
+      "sources": [
+        "S03"
+      ]
+    },
+    {
+      "text": "Geniş harf aralığı olan baskı kullanıldı.",
+      "sources": [
+        "S04"
+      ]
+    },
+    {
+      "text": "Kıyı yürüyüşünün başlangıcında iki tabela görüldü.",
+      "sources": [
+        "S05"
+      ]
+    },
+    {
+      "text": "Tekne için kısa yürüyüş rotası seçildi.",
+      "sources": [
+        "S06"
+      ]
+    },
+    {
+      "text": "Atölyede malzemeler rafa taşındı.",
+      "sources": [
+        "S07"
+      ]
+    }
+  ],
+  "criteria": [
+    {
+      "text": "Konuşmaların anlaşılır kalması daha önemli.",
+      "sources": [
+        "S02"
+      ]
+    },
+    {
+      "text": "Başlık uzaktan okunabilmeli.",
+      "sources": [
+        "S04"
+      ]
+    },
+    {
+      "text": "Son tekneye zamanında yetişmek rotayı belirledi.",
+      "sources": [
+        "S06"
+      ]
+    }
+  ],
+  "jung": [
+    {
+      "text": "Duyum. Kaydı dinlerken yağmurun konuşma sesini ne kadar örttüğünü ayırt etme.",
+      "sources": [
+        "S02"
+      ]
+    },
+    {
+      "text": "Duyum. Afişte harflerin uzaktan ayırt edilmesini gözleme.",
+      "sources": [
+        "S04"
+      ]
+    },
+    {
+      "text": "Düşünme. Kalan süreye göre rotayı seçme.",
+      "sources": [
+        "S06"
+      ]
+    }
+  ],
+  "queries": [
+    {
+      "id": "1",
+      "text": "Radyo kaydında kararımı ne belirledi? Farklı bir işte benzer bir kararım oldu mu?"
+    },
+    {
+      "id": "2",
+      "text": "Kıyı yürüyüşünde kısa rotayı hangi sebeple seçtim?"
+    },
+    {
+      "id": "3",
+      "text": "Radyo tiyatrosu ilk kez hangi akşam yayımlandı?",
+      "control": true
+    }
+  ]
+}

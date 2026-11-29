@@ -1,0 +1,249 @@
+{
+  "episodes": [
+    {
+      "id": "p1",
+      "title": "İlk prova",
+      "topic": "Müzik"
+    },
+    {
+      "id": "p2",
+      "title": "Şefli prova",
+      "topic": "Müzik"
+    },
+    {
+      "id": "s1",
+      "title": "Sunum",
+      "topic": "Sunum"
+    }
+  ],
+  "statements": [
+    {
+      "id": "p-gerilim",
+      "episode_id": "p1",
+      "quote": "Sus payında gerildim.",
+      "source": "18 Kasım · Prova defteri §1",
+      "speaker": "user",
+      "said_on": "2026-11-18",
+      "ring": "Duygulanım",
+      "cue": "gerilim"
+    },
+    {
+      "id": "p-zaman",
+      "episode_id": "p1",
+      "quote": "Kayıtta piyanodan önce girdiğimi duydum.",
+      "source": "18 Kasım · Prova defteri §2",
+      "speaker": "user",
+      "said_on": "2026-11-18",
+      "ring": "Duyum",
+      "cue": "zamanlama"
+    },
+    {
+      "id": "p-amac",
+      "episode_id": "p1",
+      "quote": "Piyanistle birlikte girmek istiyordum.",
+      "source": "18 Kasım · Prova defteri §3",
+      "speaker": "user",
+      "said_on": "2026-11-18",
+      "ring": "Düşünme",
+      "cue": null
+    },
+    {
+      "id": "p-secenek",
+      "episode_id": "p1",
+      "quote": "Piyanistin ilk notasını bekleyip girişimi ayarlayabilirdim.",
+      "source": "18 Kasım · Prova defteri §4",
+      "speaker": "user",
+      "said_on": "2026-11-18",
+      "ring": "Düşünme",
+      "cue": null
+    },
+    {
+      "id": "p-olcut",
+      "episode_id": "p1",
+      "quote": "İlk prova ile sunumda sıranın bana geçip geçmediğini çıkarmam gerekti. Şefli provada işaret açıktı.",
+      "source": "20 Kasım · Üçlü karşılaştırma §1",
+      "speaker": "user",
+      "said_on": "2026-11-20",
+      "ring": "Düşünme",
+      "cue": null
+    },
+    {
+      "id": "c-gerilim",
+      "episode_id": "p2",
+      "quote": "Şefin işaretini beklerken gerildim.",
+      "source": "19 Kasım · Şefli prova §1",
+      "speaker": "user",
+      "said_on": "2026-11-19",
+      "ring": "Duygulanım",
+      "cue": "gerilim"
+    },
+    {
+      "id": "c-isaret",
+      "episode_id": "p2",
+      "quote": "Şefin bana verdiği giriş işaretini gördüm.",
+      "source": "19 Kasım · Şefli prova §2",
+      "speaker": "user",
+      "said_on": "2026-11-19",
+      "ring": "Duyum",
+      "cue": "isaret"
+    },
+    {
+      "id": "c-zaman",
+      "episode_id": "p2",
+      "quote": "Kaydı dinleyince ilk vuruşta birlikte girdiğimizi duydum.",
+      "source": "19 Kasım · Şefli prova §3",
+      "speaker": "user",
+      "said_on": "2026-11-19",
+      "ring": "Duyum",
+      "cue": "zamanlama"
+    },
+    {
+      "id": "c-secenek",
+      "episode_id": "p2",
+      "quote": "Girişi kaçırırsam o geçişi durdurup tekrar alma seçeneğim yoktu.",
+      "source": "19 Kasım · Şefli prova §4",
+      "speaker": "user",
+      "said_on": "2026-11-19",
+      "ring": "Düşünme",
+      "cue": null
+    },
+    {
+      "id": "c-olcut",
+      "episode_id": "p2",
+      "quote": "Şefli provada sıra bana geldiğinde işaret açıktı.",
+      "source": "20 Kasım · Üçlü karşılaştırma §3",
+      "speaker": "user",
+      "said_on": "2026-11-20",
+      "ring": "Düşünme",
+      "cue": null
+    },
+    {
+      "id": "s-gerilim",
+      "episode_id": "s1",
+      "quote": "Sorudan sonra cevap beklerken gerildim.",
+      "source": "17 Kasım · Sunum günlüğü §1",
+      "speaker": "user",
+      "said_on": "2026-11-17",
+      "ring": "Duygulanım",
+      "cue": "gerilim"
+    },
+    {
+      "id": "s-sessizlik",
+      "episode_id": "s1",
+      "quote": "Sorumdan sonra salonda sessizlik oldu.",
+      "source": "17 Kasım · Sunum günlüğü §2",
+      "speaker": "user",
+      "said_on": "2026-11-17",
+      "ring": "Duyum",
+      "cue": "sessizlik"
+    },
+    {
+      "id": "s-soz",
+      "episode_id": "s1",
+      "quote": "O boşluğu benim doldurmam gerektiğini düşündüm.",
+      "source": "17 Kasım · Sunum günlüğü §3",
+      "speaker": "user",
+      "said_on": "2026-11-17",
+      "ring": "Düşünme",
+      "cue": "soz-sirasi"
+    },
+    {
+      "id": "s-model",
+      "episode_id": "s1",
+      "quote": "Belki soruyu yeniden sorabilirdin.",
+      "source": "19 Kasım · Model önerisi",
+      "speaker": "model",
+      "said_on": "2026-11-19",
+      "ring": "Düşünme",
+      "cue": null
+    },
+    {
+      "id": "s-olcut",
+      "episode_id": "s1",
+      "quote": "Sunumda tekrar konuşma sırasının bana geçip geçmediğini çıkarmam gerekti.",
+      "source": "20 Kasım · Üçlü karşılaştırma §2",
+      "speaker": "user",
+      "said_on": "2026-11-20",
+      "ring": "Düşünme",
+      "cue": null
+    },
+    {
+      "id": "s-sonra",
+      "episode_id": "s1",
+      "quote": "Şimdi hatırlayınca o gün soruyu başka türlü sorabileceğimi düşünmüştüm.",
+      "source": "24 Kasım · Sonraki anlatım §1",
+      "speaker": "user",
+      "said_on": "2026-11-24",
+      "ring": "Bellek",
+      "cue": null
+    }
+  ],
+  "constructs": [
+    {
+      "id": "sira-v1",
+      "left_label": "Sırayı çıkarmam gerekti",
+      "right_label": "İşaret açıktı",
+      "source_statement": "p-olcut"
+    }
+  ],
+  "placements": [
+    {
+      "id": "yer-p1",
+      "construct_id": "sira-v1",
+      "episode_id": "p1",
+      "pole": "left",
+      "source_statement": "p-olcut"
+    },
+    {
+      "id": "yer-p2",
+      "construct_id": "sira-v1",
+      "episode_id": "p2",
+      "pole": "right",
+      "source_statement": "c-olcut"
+    },
+    {
+      "id": "yer-s1",
+      "construct_id": "sira-v1",
+      "episode_id": "s1",
+      "pole": "left",
+      "source_statement": "s-olcut"
+    }
+  ],
+  "appraisals": [
+    {
+      "id": "amac-p1",
+      "episode_id": "p1",
+      "dimension": "goal",
+      "value": "Piyanistle birlikte girmek",
+      "source_statement": "p-amac"
+    },
+    {
+      "id": "secenek-p1",
+      "episode_id": "p1",
+      "dimension": "coping",
+      "value": "available",
+      "source_statement": "p-secenek"
+    },
+    {
+      "id": "secenek-p2",
+      "episode_id": "p2",
+      "dimension": "coping",
+      "value": "unavailable",
+      "source_statement": "c-secenek"
+    },
+    {
+      "id": "secenek-s-model",
+      "episode_id": "s1",
+      "dimension": "coping",
+      "value": "available",
+      "source_statement": "s-model"
+    },
+    {
+      "id": "secenek-s-sonra",
+      "episode_id": "s1",
+      "dimension": "coping",
+      "value": "available",
+      "source_statement": "s-sonra"
+    }
+  ]
+}

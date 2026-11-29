@@ -1,0 +1,19 @@
+{
+  "source": {
+    "thread_id": "kurgu-sera",
+    "message_id": "ornek-1",
+    "sent_at": "2026-04-01T09:15:00Z",
+    "speaker": "user",
+    "text": "Serada kurşun kalemle yazılmış etiketi seçtim çünkü sulamadan sonra da bitkinin adını okuyabildim."
+  },
+  "episode": {
+    "id": "sera-etiketi",
+    "title": "Serada etiket seçimi"
+  },
+  "interpretation": {
+    "id": "sera-okuma",
+    "ring": "Değer biçme",
+    "criterion": "ıslandıktan sonra okunabilirlik",
+    "text": "Etiketi değerlendirirken sulamadan sonra okunabilmesini ölçüt almış olabilir."
+  }
+}
