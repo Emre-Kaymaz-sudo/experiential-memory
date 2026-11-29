@@ -139,8 +139,9 @@ def oku_kayit(path: Path) -> dict:
     path = Path(path).absolute()
     if path.parent.name not in LAYERS.values() or path.parent.parent.parts[-len(ROOT.parts):] != ROOT.parts:
         raise ValueError("Deneyim kaydı klasörü dışında")
-    vault = path.parents[len(ROOT.parts) + 1].resolve()
-    _safe(vault, path.relative_to(path.parents[len(ROOT.parts) + 1]))
+    supplied_root = path.parents[len(ROOT.parts) + 1]
+    vault = supplied_root.resolve()
+    path = _safe(vault, path.relative_to(supplied_root))
     content = path.read_text(encoding="utf-8-sig")
     head, sep, body = content.partition("\n---\n")
     if not sep or not head.startswith("---\n"):

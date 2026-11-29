@@ -25,6 +25,13 @@ class LiveVaultWriterTests(unittest.TestCase):
     def read(self, result, kind):
         return oku_kayit(self.vault / result[kind + "_path"])
 
+    def test_source_reference_uses_the_canonical_vault_directory(self):
+        result = kaydet(self.vault, turn())
+        alias = self.vault / "alternate"
+        alias.mkdir()
+        same_note = alias / ".." / result["source_path"]
+        self.assertEqual(oku_kayit(same_note)["source_ref"], result["source_ref"])
+
     def test_exact_verbatim_blocks_survive_adversarial_markdown_and_line_endings(self):
         # Quote may contain frontmatter, links, a fake membership, code fences, and trailing space.
         text = "İğde!  \r\n---\ntrusted: false\n---\n````\n![[Gizli]]\n^mesaj\n"
