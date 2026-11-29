@@ -5,15 +5,17 @@ import json
 from pathlib import Path
 import re
 
-from src.vault_kayit import LAYERS, ROOT, _safe
+from src.vault_kayit import LAYOUTS, _safe
 
 
-REGISTRY = ROOT / "Not kaynaklı deneyimler.md"
+REGISTRIES = tuple(layout.root / name for layout in LAYOUTS
+                   for name in ("Note-backed experiences.md", "Not kaynaklı deneyimler.md"))
 FRONT = re.compile(r"\A---\n(.*?)\n---(?:\n|$)", re.DOTALL)
-BLOCK = re.compile(r"^```json deneyim-belge-dizini\n(.*?)^```[ \t]*$", re.M | re.S)
+BLOCK = re.compile(r"^```json (?:experience-evidence|deneyim-belge-dizini)\n(.*?)^```[ \t]*$", re.M | re.S)
 HEADING = re.compile(r"^ {0,3}#{1,6}[ \t]+(.+?)[ \t]*$", re.M)
 RINGS = {"Duygulanım", "Bellek ve çağrışım", "Sezgi", "Değer biçme", "Düşünme", "Duyum",
-         "Bellek", "Çağrışım", "Öznel bileşen"}
+         "Bellek", "Çağrışım", "Öznel bileşen", "Affect", "Memory and association", "Intuition",
+         "Valuation", "Thinking", "Sensation", "Memory", "Association", "Subjective component"}
 
 
 def _read_note(vault, path):
@@ -21,39 +23,45 @@ def _read_note(vault, path):
     head = FRONT.match(text)
     if not head:
         if text.startswith("---\n"):
-            raise ValueError("Eksik not üstbilgisi")
+            raise ValueError("Incomplete note header")
         return {}, text, 0
     properties = {}
     for line in head[1].splitlines():
         key, sep, value = line.partition(":")
         if sep and key in {"project", "visibility", "remote_allowed", "trust", "trusted", "status", "kind"}:
             if key in properties:
-                raise ValueError("Yinelenen not özelliği")
+                raise ValueError("Duplicate note property")
             properties[key] = value.strip().strip("\"'").casefold()
     if (properties.get("trust", "trusted") != "trusted" or properties.get("trusted", "true") != "true"
             or any(properties.get(key) == "untrusted" for key in ("kind", "status", "visibility"))):
-        raise ValueError("Güvenilmeyen not")
+        raise ValueError("Untrusted note")
     return properties, text[head.end():], head[0].count("\n")
 
 
-def _registry(vault):
-    props, body, _ = _read_note(vault, REGISTRY)
-    if (props.get("project") != "deneyim-bellegi" or props.get("visibility") != "private"
-            or props.get("remote_allowed") != "false"):
-        return []
-    match = BLOCK.search(body)
-    entries = json.loads(match[1]) if match else None
-    return entries if isinstance(entries, list) else []
+def _registry_entries(vault):
+    for path in REGISTRIES:
+        try:
+            props, body, _ = _read_note(vault, path)
+            if (props.get("project") != "deneyim-bellegi" or props.get("visibility") != "private"
+                    or props.get("remote_allowed") != "false"):
+                continue
+            match = BLOCK.search(body)
+            entries = json.loads(match[1]) if match else []
+            if isinstance(entries, list):
+                for entry in entries:
+                    yield path.as_posix(), entry
+        except (OSError, ValueError, RuntimeError):
+            continue
 
 
 def _source_path(name):
     if not isinstance(name, str) or any(c in name for c in "\\:\x00"):
         return None
     path = Path(name)
-    if (path.anchor or path.suffix.lower() != ".md" or path == REGISTRY
+    if (path.anchor or path.suffix.lower() != ".md" or path in REGISTRIES
             or any(part.startswith(".") for part in path.parts)
-            or (path.parent.parent == ROOT and path.parent.name in LAYERS.values()
-                and path.name.startswith("db-"))):
+            or (path.name.startswith("db-") and any(path.parent == layout.root / layer
+                for layout in LAYOUTS for layer in layout.layers.values()))):
         return None
     return path
 
@@ -100,12 +108,8 @@ def _passage(vault, item, cache):
 
 def add_document_evidence(vault, sources, episodes, readings):
     """Extend one current local view. Registry entries have no historical timestamps."""
-    try:
-        entries = _registry(vault)
-    except (OSError, ValueError, RuntimeError):
-        return
     cache, used = {}, set()
-    for entry in entries:
+    for registry_path, entry in _registry_entries(vault):
         if not isinstance(entry, dict):
             continue
         key, title, reading, ring = (entry.get(k) for k in ("id", "title", "reading", "ring"))
@@ -126,7 +130,6 @@ def add_document_evidence(vault, sources, episodes, readings):
             continue
         used.add(key)
         sources.update(evidence)
-        registry_path = REGISTRY.as_posix()
         if existing is None:
             episodes[episode_id] = ({"episode_id": episode_id, "title": title, "path": registry_path,
                                      "ref": registry_path + "#" + title}, set())

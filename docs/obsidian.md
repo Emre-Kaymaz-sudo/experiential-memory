@@ -1,36 +1,36 @@
-# Obsidian’da deneyim grafiği
+# Explore an experience in Obsidian
 
-**Katmanlı Grafik Görünümü** aynı deneyim için özgün mesajı, not dayanağını ve modelin yorumunu ayrı düğümlerde gösterir. Eklenti, kasadaki Markdown dosyalarını ve Obsidian’ın yerel bağlantı dizinini okur. Sohbet ajanı kapalıyken de açılabilir.
+The **Layered Experience Graph** shows the sources behind an interpretation. Select a model hypothesis to read what the model inferred, open the original message, or follow a shared decision criterion to another experience.
 
-![Bir kâğıt seçimi ve objektif denemesi arasında aynı karar ölçütünü gösteren Obsidian eklentisi önizlemesi](grafik-ornek.png)
+![The graph connects a paper choice and a lens test through a shared decision criterion.](graph-preview.png)
 
-Önizleme, eklentinin gerçek JavaScript ve CSS dosyalarıyla yerel bir Chromium test sayfasında çizildi. Test sayfası Obsidian’ın kasa ve çalışma alanı arayüzlerini taklit ediyor. Beş deneyimin tamamı kurgusaldır. Kesikli sarı çizgi, kâğıt ve objektif seçimlerinde iki örneği aynı koşullarda deneme ölçütünü gösterir.
+The preview was rendered with the plugin’s JavaScript and CSS in a local Chromium test page that simulates the Obsidian workspace. All five experiences are fictional. The dashed amber line connects two decisions made by comparing samples under the same conditions.
 
-## Masaüstünde kurulum
+## Install the desktop plugin
 
-1. Kasayı Obsidian masaüstü uygulamasında aç. [katmanli-grafik](../obsidian-plugin/katmanli-grafik) klasörünü kasanın `.obsidian/plugins/` dizinine kopyala. Sonuçta `.obsidian/plugins/katmanli-grafik/manifest.json` ile aynı yerde `main.js` ve `styles.css` bulunmalı.
-2. **Ayarlar → Topluluk eklentileri** altında topluluk eklentilerini etkinleştir. Listeyi yenile ve **Katmanlı Grafik Görünümü** eklentisini aç.
-3. Sol şeritteki yörünge simgesine tıkla. Komut paletinden **Katmanlı Grafik Görünümü: Aç** da aynı sekmeyi açar. **Standart grafik** düğmesiyle Obsidian’ın genel grafiğine dönebilirsin.
+1. Copy the [plugin folder](../obsidian-plugin/katmanli-grafik) to `.obsidian/plugins/` inside your vault. The installed `katmanli-grafik/` folder should contain `manifest.json`, `main.js` and `styles.css`.
+2. Open **Settings → Community plugins**, enable community plugins if prompted, refresh the list and enable **Layered Experience Graph**.
+3. Select the orbit icon in the left ribbon or run **Layered Experience Graph: Open** from the command palette. **Standard graph** switches back to Obsidian’s built-in graph.
 
-Dolu daire deneyimi, boş daire özgün mesajı, baklava modelin hipotezini, kare bağlı notu gösterir. İki deneyim için kaydedilmiş aynı karar ölçütü aralarında kesikli sarı bağlantıyla görünür. **Vault ağı** düğmesi diğer notları ve aralarındaki bağlantıları açıp kapatır. Halka, bir pasajın nasıl okunabileceğini gösterir. Kullanıcının o sırada neyi amaçladığını doğrulamak için dayanağı aç.
+Filled circles represent experiences, hollow circles original messages, diamonds model hypotheses and squares linked notes. **Vault network** toggles the remaining vault notes and their links. A ring shows how the model interpreted a passage. Open the cited text to judge whether that reading fits.
 
-## Bir not pasajını grafiğe bağlama
+## Link a passage from an existing note
 
-Aşağıdaki iki dosyayı aynı kasada oluştur. Bu kurgusal örnekte bir ekip, monitör parlaklığını kontrol ediyor. Özgün sohbet mesajına gerek duymadan bir notun nasıl dayanak olabildiğini deneyebilirsin.
+Create the following two files in the same vault. This example shows how the graph can cite a note about screen legibility when there is no original chat message.
 
-**`Atölye/Ekran kontrolü.md`**
+**`Workshop/Display check.md`**
 
 ```markdown
-# Ekran kontrolü
+# Display check
 
-## Ölçüm
+## Measurement
 
-Gün ışığında ikinci ekranın yazıları silik görünüyordu.
+In daylight, text on the second screen looked washed out.
 ```
 
-**`notes/Kendimi Tanıma/Not kaynaklı deneyimler.md`**
+**`notes/Experience Memory/Note-backed experiences.md`**
 
-Mevcut bir dizine eklerken dosyayı koru ve yeni nesneyi aynı JSON dizisine ekle. Her kayda benzersiz bir `id` ver. `heading` kaynak nottaki tam başlıktır. `excerpt` alanı o notun gövdesinden birebir bir pasajdır.
+If the registry already exists, append the object to its JSON array. Each entry needs a unique `id`. Copy `excerpt` exactly from the note body and set `heading` to the heading you want to open.
 
 ````markdown
 ---
@@ -39,22 +39,22 @@ visibility: private
 remote_allowed: false
 ---
 
-# Not kaynaklı deneyimler
+# Note-backed experiences
 
-## Gün ışığında ekran kontrolü
+## Checking a screen in daylight
 
-```json deneyim-belge-dizini
+```json experience-evidence
 [
   {
-    "id": "gun-isiginda-ekran",
-    "title": "Gün ışığında ekran kontrolü",
-    "ring": "Duyum",
-    "reading": "Not, ekranın okunabilirliğini ışık koşuluyla birlikte kaydediyor.",
+    "id": "daylight-screen",
+    "title": "Checking a screen in daylight",
+    "ring": "Sensation",
+    "reading": "The note describes legibility in terms of the light in which the screen was viewed.",
     "sources": [
       {
-        "path": "Atölye/Ekran kontrolü.md",
-        "heading": "Ölçüm",
-        "excerpt": "Gün ışığında ikinci ekranın yazıları silik görünüyordu."
+        "path": "Workshop/Display check.md",
+        "heading": "Measurement",
+        "excerpt": "In daylight, text on the second screen looked washed out."
       }
     ]
   }
@@ -62,6 +62,6 @@ remote_allowed: false
 ```
 ````
 
-Grafikte **Gün ışığında ekran kontrolü** deneyimini seç. **Bağlı Obsidian notları** altında **Ekran kontrolü** görünür. Kareyi seçtiğinde **Kaynak pasajı aç** seni **Ölçüm** başlığına götürür. Kaynak cümle değişirse eklenti yalnız hâlâ doğrulanabilen pasajları gösterir.
+Select **Checking a screen in daylight** and look under **Linked Obsidian notes** for **Display check**. Select the square, then **Open source passage** to jump to **Measurement**. If the excerpt changes, the plugin stops displaying it as evidence. When only some cited passages can be verified, you can still open them and the model reading is withheld.
 
-Bir kaydı, CLI ile oluşturulmuş mevcut bir deneyime eklemek için aynı nesneye `"episode": "deneyim-kimligi"` alanı ekle. Buradaki değer kayıt sırasında verdiğin `episode.id` ile eşleşmeli.
+To attach the passage to an experience already captured by the CLI, add an `episode` property whose value matches that record’s `episode.id`. Existing vaults can keep their original folder names, registry names and ring labels.

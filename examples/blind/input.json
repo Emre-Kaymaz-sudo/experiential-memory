@@ -2,93 +2,93 @@
   "sources": [
     {
       "id": "S01",
-      "chat": "radyo",
+      "chat": "radio",
       "sent_at": "2025-03-04T10:00:00+03:00",
-      "text": "Radyo tiyatrosunda fırtına için üç farklı ses kaydettim."
+      "text": "I recorded three storm sounds for a radio play."
     },
     {
       "id": "S02",
-      "chat": "radyo",
+      "chat": "radio",
       "sent_at": "2025-03-04T10:12:00+03:00",
-      "text": "Konuşmalar anlaşılır kalsın diye daha hafif yağmur sesini seçtim."
+      "text": "I chose the lighter rain sound so the dialogue would stay clear."
     },
     {
       "id": "S03",
-      "chat": "baski",
+      "chat": "printmaking",
       "sent_at": "2025-03-05T12:00:00+03:00",
-      "text": "Linol baskı atölyesinde iki afiş taslağını aynı kâğıda bastım."
+      "text": "At a printmaking workshop, I printed two poster layouts on the same paper."
     },
     {
       "id": "S04",
-      "chat": "baski",
+      "chat": "printmaking",
       "sent_at": "2025-03-05T12:11:00+03:00",
-      "text": "Başlık uzaktan okunuyordu. O yüzden geniş harf aralığı olan taslakla devam ettim."
+      "text": "The headline was legible from a distance, so I kept the layout with wider letter spacing."
     },
     {
       "id": "S05",
-      "chat": "yuruyus",
+      "chat": "hike",
       "sent_at": "2025-03-06T14:00:00+03:00",
-      "text": "Kıyı yürüyüşünün başında iki rotanın tabelasına baktım."
+      "text": "At the start of a coastal hike, I checked the signs for two routes."
     },
     {
       "id": "S06",
-      "chat": "yuruyus",
+      "chat": "hike",
       "sent_at": "2025-03-06T14:18:00+03:00",
-      "text": "Son tekneye yetişmek için kısa rotayı seçtim."
+      "text": "I chose the short route to catch the last ferry."
     },
     {
       "id": "S07",
-      "chat": "atolye",
+      "chat": "workshop",
       "sent_at": "2025-03-07T15:00:00+03:00",
-      "text": "Atölyede fırçaları ve iki kavanozu ayrı rafa koydum."
+      "text": "In the workshop I put the brushes and two jars on a separate shelf."
     }
   ],
   "holdouts": [
     {
       "id": "H01",
-      "chat": "radyo",
+      "chat": "radio",
       "sent_at": "2025-03-12T09:00:00+03:00"
     }
   ],
   "wiki": [
     {
-      "text": "Üç fırtına ses kaydı var.",
+      "text": "Three storm recordings were made.",
       "sources": [
         "S01"
       ]
     },
     {
-      "text": "Radyo tiyatrosunda hafif yağmur kaydı seçildi.",
+      "text": "The radio play used the lighter rain recording.",
       "sources": [
         "S02"
       ]
     },
     {
-      "text": "Linol baskıda iki afiş taslağı karşılaştırıldı.",
+      "text": "Two print layouts were compared.",
       "sources": [
         "S03"
       ]
     },
     {
-      "text": "Geniş harf aralığı olan baskı kullanıldı.",
+      "text": "The print used wider letter spacing.",
       "sources": [
         "S04"
       ]
     },
     {
-      "text": "Kıyı yürüyüşünün başlangıcında iki tabela görüldü.",
+      "text": "Two signs marked routes at the start of the coastal hike.",
       "sources": [
         "S05"
       ]
     },
     {
-      "text": "Tekne için kısa yürüyüş rotası seçildi.",
+      "text": "The shorter hiking route was chosen for the ferry.",
       "sources": [
         "S06"
       ]
     },
     {
-      "text": "Atölyede malzemeler rafa taşındı.",
+      "text": "The workshop materials were moved to a shelf.",
       "sources": [
         "S07"
       ]
@@ -96,19 +96,19 @@
   ],
   "criteria": [
     {
-      "text": "Konuşmaların anlaşılır kalması daha önemli.",
+      "text": "Keeping the dialogue clear mattered when choosing a sound.",
       "sources": [
         "S02"
       ]
     },
     {
-      "text": "Başlık uzaktan okunabilmeli.",
+      "text": "The headline needed to be clear from a distance.",
       "sources": [
         "S04"
       ]
     },
     {
-      "text": "Son tekneye zamanında yetişmek rotayı belirledi.",
+      "text": "The time of the last ferry determined the route.",
       "sources": [
         "S06"
       ]
@@ -116,19 +116,19 @@
   ],
   "jung": [
     {
-      "text": "Duyum. Kaydı dinlerken yağmurun konuşma sesini ne kadar örttüğünü ayırt etme.",
+      "text": "Sensation. Listening for the point where rain masks dialogue in the recording.",
       "sources": [
         "S02"
       ]
     },
     {
-      "text": "Duyum. Afişte harflerin uzaktan ayırt edilmesini gözleme.",
+      "text": "Sensation. Checking whether the poster letters can be distinguished from a distance.",
       "sources": [
         "S04"
       ]
     },
     {
-      "text": "Düşünme. Kalan süreye göre rotayı seçme.",
+      "text": "Thinking. Choosing a route based on the time remaining.",
       "sources": [
         "S06"
       ]
@@ -137,15 +137,15 @@
   "queries": [
     {
       "id": "1",
-      "text": "Radyo kaydında kararımı ne belirledi? Farklı bir işte benzer bir kararım oldu mu?"
+      "text": "What guided my decision about the radio recording? Did I make a similar choice elsewhere?"
     },
     {
       "id": "2",
-      "text": "Kıyı yürüyüşünde kısa rotayı hangi sebeple seçtim?"
+      "text": "Why did I choose the short route on the coastal hike?"
     },
     {
       "id": "3",
-      "text": "Radyo tiyatrosu ilk kez hangi akşam yayımlandı?",
+      "text": "On which evening did the radio play first air?",
       "control": true
     }
   ]

@@ -1,52 +1,45 @@
-# Deneyim Belleği
+# Experience Memory
 
-**Bir sohbet bana ne seçtiğimi hatırlatabilir. Peki o seçime nasıl anlam verdiğimi de gösterebilir mi?**
+A local tool for answering questions about past decisions from chat messages and Obsidian notes. It keeps the speaker’s words, the event they describe, and later interpretations in separate Markdown records. You can follow a comparison all the way back to the sentence on each side.
 
-Deneyim Belleği, Obsidian kullanan bir sohbet ajanının geçmiş kararları dayanaklarıyla geri getirmesini sağlar. Özgün mesajı, o mesajın anlattığı olayı ve modelin yorumunu ayrı Markdown kayıtlarında tutar. Arama Türkçe sorular için tasarlanmıştır. Python tarafı standart kütüphane ve SQLite FTS5 ile çalışır.
+## Try it
 
-> **“Seradaki etiket seçimime benzer başka bir kararım var mı?”**
->
-> Kurgusal örnekte iki karar bulunur. Serada sulamadan sonra okunabilen bir etiket, yürüyüşte yağmurda okunabilen bir harita seçilmiştir. Sistem iki ayrı mesaja döner. *Islandıktan sonra okunabilirlik* bu iki kararı bağlayan yorumdur. Yeni bir mesaj bu okumayı değiştirebilir.
-
-## İki dakikada dene
-
-Python 3.12 veya üzeriyle aşağıdaki komutları çalıştır. Örneği denemek için Obsidian, API anahtarı veya bir model hesabı gerekmez.
+You need Python 3.12 or later with SQLite FTS5. From a clone of this repository, run:
 
 ```sh
-git clone https://github.com/Emre-Kaymaz-sudo/deneyim-bellegi.git
-cd deneyim-bellegi
-mkdir ornek-kasa
-python deneyim.py --vault ornek-kasa kaydet --file examples/sera.json
-python deneyim.py --vault ornek-kasa kaydet --file examples/harita.json
-python deneyim.py --vault ornek-kasa sor "Seradaki etiket seçimime benzer başka bir kararım var mı?"
+mkdir example-vault
+python memory.py --vault example-vault capture --file examples/greenhouse.json
+python memory.py --vault example-vault capture --file examples/map.json
+python memory.py --vault example-vault recall "Which other experience shares the same criterion as the greenhouse label?"
 ```
 
-Son komutun JSON çıktısında `related_experiences` alanını aç. `left` sera etiketine, `right` yürüyüş haritasına gider. Her iki taraftaki `evidence` özgün sözü ve Obsidian referansını içerir. `sources` getirilen pasajları, `interpretations` ise bunlara dayanan hipotezleri gösterir. Aynı örnek dosyayı yeniden kaydettiğinde aynı kaynak kimliğini alırsın.
+The first match in `related_experiences` pairs **Choosing a greenhouse label** with **Packing a trail map**. Its evidence comes from two fictional messages:
 
-## Kendi vault’unda kullan
+> “I chose the pencil label because I could still read the plant name after watering.”
+>
+> “I packed the waterproof map because I needed to read the route back in the rain.”
 
-![Beş kurgusal deneyimin halkaları ve iki deneyim arasındaki ortak ölçüt](docs/grafik-ornek.png)
+Both input files carry the proposed criterion *legible when wet*. The query retrieves that shared annotation and its supporting passages. The result is marked `hypothesis` so a reader can disagree with the connection. If you want to know whether those annotations actually improve recall on your own conversations, the [blind comparison](docs/blind-test.md) tests plain retrieval, retrieval with decision criteria, and retrieval with the Jung rings added.
 
-*Eklentinin kendi JavaScript ve CSS dosyalarıyla, kurgusal veriler üzerinde üretilmiş tarayıcı önizlemesi.*
+## In a chat
 
-| İstediğin | Nasıl çalışır |
-| --- | --- |
-| Bir kararı sohbette hatırlamak | Yerel dosyalara erişebilen ajan, soruyu CLI’a iletir. Ortak prompt, alıntının kime ait olduğunu ve gerekçenin ne kadarının bilindiğini korur. [Sohbet bağlantısı](docs/sohbet.md) |
-| Kaynaktan yoruma grafikte gitmek | Obsidian eklentisi mesajları, not pasajlarını, deneyimleri ve halka yorumlarını gösterir. Bir dayanağa tıklayarak notu açabilirsin. [Eklenti kurulumu ve not örneği](docs/obsidian.md) |
-| Belirli bir tarihte neyin bilindiğini görmek | `sor` komutuna `--as-of` ekle. O tarihten sonra kaydedilmiş mesajlar ve tarihsel erişimi doğrulanamayan notlar dışarıda kalır. |
-| Yorum katmanının katkısını ölçmek | Aynı erken mesajları üç şekilde ara. Sade wikiye önce karar ölçütlerini, sonra Jung halkalarını ekle. Aynı kaynakları getiren yöntemler aynı cevabı alır. [Kör test kılavuzu](docs/blind-test.md) |
+A chat client with local file access can run `capture` and `recall` during a conversation. The CLI returns JSON with quotations, dates and links, and the client writes the answer. Append `--as-of` to ask what the vault could have shown on a particular date. The CLI works offline. [Chat setup](docs/chat.md) · [Instructions for the answering agent](prompts/master-prompt.md)
 
-## Model deneyi
+## In Obsidian
 
-`python demo.py` kurgusal bir prova ve sunum üzerinden üç ayrı soru sorar. Kelly örneğinde, konusu farklı iki olay aynı kişisel ayrım üzerinden eşleşebilir. Scherer örneğinde, aynı gerilimi dile getiren iki kişi ya da sahne için hangi müdahale seçeneklerinin bildirildiği sorgulanır. Conway örneğinde ise arama amacı değiştiğinde hatırlamaya yardımcı olan ipuçları da değişir. Demo yalnız örnek veriyle çalışan ayrı bir SQLite deneyidir. [Kurgusal veri](examples/prova.json) · [Model sorguları](src/bellek.py)
+The optional plugin arranges interpretations by ring. Select an experience to inspect the message or note passage behind it. A ring represents a reading of that passage. There is no personality score. [Plugin setup and note format](docs/obsidian.md)
 
-Jung halkaları bir pasajı farklı açılardan inceleme olanağı sunar. Hangi yorumun kişiye uyduğu, dayanaklar ve kullanıcının değerlendirmesiyle sınanır. Depodaki örneklerin tamamı kurgusaldır. Kör test araçlarıyla kendi verin üzerinde bir karşılaştırma yapabilirsin.
+![Obsidian ring view with fictional experiences and their sources](docs/graph-preview.png)
 
-## Doğrulama
+## After a file sync
+
+When two devices record work independently, one can receive a Markdown receipt before its local database knows about it. Run `python memory.py --vault VAULT sync --state STATE` on that device. It imports missing receipts, reconciles the daily and aggregate indexes, and reports handwritten changes for review. [Two-device example](docs/sync.md)
+
+## Development
 
 ```sh
 python -m unittest discover -s tests -v
 node --test tests/graph.test.cjs
 ```
 
-Python testleri kayıtların yeniden işlenmesini, kaynak bütünlüğünü, tarih sınırlarını ve kör oylamanın sayımını sınar. Node testleri örnek notun grafikte doğru halkaya bağlandığını kontrol eder. Gerçek kullanılabilirlik ayrı bir sorudur: İki kaynak gösterildiğinde kullanıcı o bağlantıyı anlamlı buluyor mu?
+For a separate worked example, `python demo.py` compares two rehearsals and a conference talk. The first rehearsal matches the second by topic, but it matches the talk when the speaker asks, “How did I know it was my turn?” The demo also shows how a later recollection changes what the archive can say about the speaker’s options. [Fictional records](examples/rehearsal.json)

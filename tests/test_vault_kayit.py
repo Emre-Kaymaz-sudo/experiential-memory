@@ -21,6 +21,7 @@ class LiveVaultWriterTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.vault = Path(self.temp.name)
+        (self.vault / "notes/Kendimi Tanıma").mkdir(parents=True)
 
     def read(self, result, kind):
         return oku_kayit(self.vault / result[kind + "_path"])
@@ -83,7 +84,7 @@ class LiveVaultWriterTests(unittest.TestCase):
         self.assertEqual((claim["author"], claim["status"]), ("model", "hypothesis"))
         self.assertEqual(claim["source_ids"], [result["source_id"], first["source_id"]])
         body = (self.vault / result["interpretation_path"]).read_text(encoding="utf-8").partition("\n---\n")[2]
-        self.assertIn("# Model yorumu · hipotez", body)
+        self.assertIn("# Model interpretation · hypothesis", body)
         self.assertIn(first["source_id"] + "#^mesaj", body)
         self.assertIn(result["source_id"] + "#^mesaj", body)
         request["interpretation"]["status"] = "confirmed"

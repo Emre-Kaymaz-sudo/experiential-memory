@@ -1,0 +1,19 @@
+{
+  "source": {
+    "thread_id": "sample-greenhouse",
+    "message_id": "label-1",
+    "sent_at": "2026-04-01T09:15:00Z",
+    "speaker": "user",
+    "text": "I chose the pencil label because I could still read the plant name after watering."
+  },
+  "episode": {
+    "id": "greenhouse-label",
+    "title": "Choosing a greenhouse label"
+  },
+  "interpretation": {
+    "id": "label-legibility",
+    "ring": "Valuation",
+    "criterion": "legible when wet",
+    "text": "Being able to read the label after watering seems to have settled the choice."
+  }
+}

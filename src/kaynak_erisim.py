@@ -1,8 +1,8 @@
-"""Turkish query-conditioned retrieval over quoted user messages.
+"""Query-conditioned retrieval over quoted user messages.
 
 Chat titles locate an episode. A linked summary can nominate a message, but
 only its original text supplies evidence for a reason, purpose or format.
-The rules recognize explicit Turkish constructions. Implicit motives, other
+The rules recognize explicit English and Turkish constructions. Implicit motives, other
 languages and paraphrases outside these constructions may be missed.
 """
 
@@ -21,9 +21,10 @@ def folded(text):
 
 
 # Discourse functions, independent of the subjects and identities in the archive.
-WHY = re.compile(r"\b(?:neden|niye|niçin|ne için|hangi (?:sebeple|amaçla))\b")
-PURPOSE = re.compile(r"\b(?:ama[çc]|hedef|sebep|sebeb|gerekçe|motivasyon|maksat|maksad)\w*")
+WHY = re.compile(r"\b(?:why|what made me|neden|niye|niçin|ne için|hangi (?:sebeple|amaçla))\b")
+PURPOSE = re.compile(r"\b(?:reason|purpose|motivation|rationale|ama[çc]|hedef|sebep|sebeb|gerekçe|motivasyon|maksat|maksad)\w*")
 UTILITY = re.compile(
+    r"\b(?:what use|what benefit|when (?:is|was) .{1,50} useful|what did .{1,50} help)\b|"
     r"\b(?:ne zaman|hangi (?:durum|koşul)|ne olursa)\b.{0,70}"
     r"\b(?:işe yara|faydalı|yararlı|işlevsel)|"
     r"\b(?:neye yara|ne işe yara|neyi sağla|ne sağlam|neye hizmet|hangi fayda|ne kazan)|"
@@ -32,17 +33,21 @@ UTILITY = re.compile(
     r"\b(?:gerekçelen|mantı[kğ])\w*\b.{0,45}\b(?:iste|istiyor|aradı|bekl)"
 )
 FORMAT = re.compile(
+    r"\b(?:format|layout|style|punctuation|paragraph|parenthes[ei]s|heading|font|bullet|quotation mark)\w*|"
     r"\b(?:biçim|format|üsl[uû]p|üsl[uû]b|noktalama|madde işaret|"
     r"yazım|tipografi|görünüm|paragraf|parantez|tırnak|virgül|başlık|"
     r"tablo|liste|sütun|satır|punto|yazı tipi|kalın yaz|italik|"
     r"(?:kısa|uzun) çizgi|(?:anlatım|yazı) dili)\w*"
 )
 ASK_FORMAT = re.compile(
+    r"\b(?:what|which) (?:format|layout|style)|\bhow (?:should|did) .{0,30}(?:format|write|present)|"
     r"\b(?:nasıl (?:yaz|sun|düzenle|göster|biçimlendir)|"
     r"(?:hangi|nasıl bir) (?:biçim|format|görünüm|düzen|üsl[uû][pb]|"
     r"başlık|noktalama|ton|yapı)|(?:biçim|format|görünüm|üsl[uû][pb])\w* nasıl)"
 )
 DIRECT_CAUSE = re.compile(
+    r"\b(?:because|so that|[ıi]n order to|my (?:aim|reason|goal|intention) (?:was|is)|"
+    r"so [iı] (?:could|would)|for (?:this|that) reason)\b|"
     r"\b(?:çünkü|zira|böylece|böylelikle|bu sayede|bu yüzden|bu nedenle|bundan dolayı|"
     r"bu amaçla|bu sebeple|niyetim\w*|amac[ıi]m\w*|hedefim\w*|maksadım\w*|"
     r"sebebi\b|nedeni\b|gerekçem\w*|istiyorum ki)\b"
@@ -55,23 +60,28 @@ PURPOSE_CLAUSE = re.compile(
 )
 EXPLAIN = re.compile(r"\b(?:gerekçelen|mantı[kğ]|nedenini|gerekçesini)\w*")
 REQUEST = re.compile(
+    r"\b(?:want(?:ed)?|preferr?ed|prefer|add|remove|use|show|write|choose)\b|"
     r"\b(?:ist[ie]\w*|tercih\w*|kullan\w*|yaz|yazman\w*|sun\w*|göster\w*|"
     r"kaldır\w*|sil\w*|koy\w*|ekle\w*|çıkar\w*|ayır\w*|düzenle\w*|"
     r"çevir\w*|olsun|olmalı\w*|seç\w*|belirt\w*|böl\w*)\b"
 )
 EDIT = re.compile(
+    r"\b(?:add|remove|use|show|write|choose|prefer|want|keep|omit)\b|"
     r"\b(?:kullan|yaz|sun|göster|kaldır|sil|koy|ekle|çıkar|ayır|"
     r"düzenle|çevir|belirt|böl|listele|sırala)(?:y?[ıiuü]n|ma[nl]\w*|me[nl]\w*)?\b|"
     r"\b(?:olsun|olmalı\w*|ist[ie]\w*|tercih\w*)\b"
 )
 UNKNOWN = re.compile(
+    r"\b(?:don['’]t know|do not know|can['’]t remember|cannot remember|not sure) (?:why|what)|"
+    r"\b(?:reason|motive|purpose) (?:is |was )?(?:unclear|unknown|unstated)|"
     r"\b(?:neden\w*|sebeb\w*|gerekçe\w*|ama[çc]\w*|biçim\w*|format\w*)"
     r"(?:\s+\w+){0,2}\s+(?:belirsiz|bilinm\w*|bilmiyor\w*|"
     r"hatırlamıyor\w*|belirtilme\w*|söyleme\w*|yok)\b"
 )
-OPEN_COMPARISON = re.compile(r"\b(?:başka|diğer) (?:hangi|bir|ne)|\bbaşka nerede")
+OPEN_COMPARISON = re.compile(r"\b(?:which other|what other|where else|başka nerede|(?:başka|diğer) (?:hangi|bir|ne))\b")
 FORMAT_PROPERTY = re.compile(r"\b(?:biçim|format|üsl[uû][pb]|noktalama|yazım|tipografi)\w*")
 GENERIC_CUE = re.compile(
+    r"(?:why|reason|purpose|motivation|rationale|choose|chose|chosen|choosing|choice|pick|picked|select|selected|prefer|preferred|made|decide|decided|decision)|"
     r"(?:ama[çc]|gerekçe|neden|sebe[bp]|mantı[kğ]|hedef|motivasyon|maksat|maksad|"
     r"biçim|format|üsl[uû][pb]|noktalama|nasıl|neydi|ist[ie]|yara|açıkla|anlat|"
     r"kullan|belirt|seç[mt]|bekl|tercih)\w*"
@@ -185,7 +195,7 @@ def generate_grounded_packets(source_rows, query_rows, wiki_rows, layer_rows):
     queries = identified(query_rows, "queries.json")
     labels = {row["id"]: row.get("chat", "") for row in source_rows}
     if any(not isinstance(label, str) for label in labels.values()):
-        raise ValueError("sources.json: chat alanı metin olmalı")
+        raise ValueError("sources.json: chat must be text")
     quotes = {key: folded(text) for key, text in sources.items()}
     documents = {
         "raw": [(labels[key] + "\n" + text, [key]) for key, text in sources.items()],
@@ -204,7 +214,8 @@ def generate_grounded_packets(source_rows, query_rows, wiki_rows, layer_rows):
             mode = intent(question)
             scope = named_chats(question, labels.values()) if mode else set()
             open_comparison = bool(OPEN_COMPARISON.search(question))
-            topical_terms = {w[:5] for w in words(question) if not GENERIC_CUE.fullmatch(w)}
+            topical_terms = {term for word in words(question) if not GENERIC_CUE.fullmatch(word)
+                             for term in terms(word)}
             result[key] = {
                 "A": packet(rankings[:1]),
                 "B": packet(rankings[:2]),

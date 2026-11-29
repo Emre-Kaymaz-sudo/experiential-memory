@@ -1,9 +1,9 @@
 {
   "id": "katmanli-grafik",
-  "name": "Katmanlı Grafik Görünümü",
+  "name": "Layered Experience Graph",
   "version": "1.1.0",
   "minAppVersion": "1.7.2",
-  "description": "Deneyim, model hipotezi ve kaynak notlarını Jung'un işlev halkaları üzerinde gösterir.",
-  "author": "Deneyim Belleği",
+  "description": "Explore experiences, model interpretations and source notes on a graph of Jung-inspired rings.",
+  "author": "Experience Memory",
   "isDesktopOnly": true
 }

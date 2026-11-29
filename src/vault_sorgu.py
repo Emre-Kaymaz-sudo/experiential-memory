@@ -1,4 +1,4 @@
-"""Obsidian'daki yönetilen kayıtlardan her sorgu için salt okunur bir görünüm kurar."""
+"""Build a read-only view of the managed Obsidian records for each query."""
 
 from contextlib import closing
 from datetime import date, datetime, time, timezone
@@ -9,7 +9,7 @@ import sqlite3
 from src.kaynak_erisim import GENERIC_CUE, evidence, folded, intent, words
 from src.metin_erisim import index, packet, ranks, terms
 from src.not_dayanagi import add_document_evidence
-from src.vault_kayit import LAYERS, ROOT, SOURCE_ID, oku_kayit
+from src.vault_kayit import LAYOUTS, SOURCE_ID, oku_kayit
 
 
 MANAGED_IDS = {"source": SOURCE_ID, "episode": r"db-d-[0-9a-f]{24}",
@@ -17,21 +17,25 @@ MANAGED_IDS = {"source": SOURCE_ID, "episode": r"db-d-[0-9a-f]{24}",
 QUESTION_WORDS = {"neyi", "neye", "neyden", "niye", "nedendi", "neydi", "nerede",
                   "hakkında", "bunu", "benzer", "başka", "daha", "vardı", "var", "neler"}
 COMPARE = re.compile(
+    r"\b(?:similar(?:ity|ities|ly)?|compar(?:e|es|ing|ison)|(?:same|shared|common) (?:criterion|criteria|pattern|reason|approach)|"
+    r"(?:other|another) (?:experience|decision|choice|situation)|what else|where else|in common)\b|"
     r"\b(?:benzer\w*|kıyasla\w*|karşılaştır\w*|(?:aynı|ortak) "
     r"(?:ölçü[tü]|kriter|nokta|yan|özellik|yön|ayrım)\w*|"
     r"başka (?:hangi |bir )?(?:deneyim|olay|karar|konu|durum|nerede)\w*)\b"
 )
 COMPARE_WORD = re.compile(
+    r"(?:similar|compar|experienc|criteri|decision|shar|connect|appl|approach|situation|pattern)\w*|"
+    r"same|common|else|other|another|also|like|uses?|used|both|across|"
     r"(?:benzer|karşılaştır|kıyasla|hangileri|deneyim|olay|ölçü[tü]|kriter|nokta)\w*|aynı|ortak"
 )
 
 
 def _instant(text):
     if not isinstance(text, str):
-        raise ValueError("Saat dilimli ISO tarih ve saat gerekli.")
+        raise ValueError("Expected an ISO timestamp with a timezone.")
     value = datetime.fromisoformat(text)
     if value.utcoffset() is None:
-        raise ValueError("Saat dilimli ISO tarih ve saat gerekli.")
+        raise ValueError("Expected an ISO timestamp with a timezone.")
     return value.astimezone(timezone.utc)
 
 
@@ -51,9 +55,10 @@ def _in_scope(row, project):
 
 
 def _load(vault, project, cutoff):
-    records = {kind: {} for kind in LAYERS}
-    for kind, layer in LAYERS.items():
-        folder = vault / ROOT / layer
+    records = {kind: {} for kind in MANAGED_IDS}
+    ambiguous = set()
+    folders = ((kind, vault / layout.root / layer) for layout in LAYOUTS for kind, layer in layout.layers.items())
+    for kind, folder in folders:
         try:
             if folder.resolve(strict=True) != folder or not folder.is_dir():
                 continue
@@ -75,10 +80,16 @@ def _load(vault, project, cutoff):
                     sent = _instant(row["sent_at"])
                     if row["speaker"] != "user" or (cutoff is not None and sent > cutoff):
                         continue
-                records[kind][row["id"]] = dict(row, path=path.relative_to(vault).as_posix())
+                key = row["id"]
+                if key in records[kind]:
+                    ambiguous.add((kind, key))
+                else:
+                    records[kind][key] = dict(row, path=path.relative_to(vault).as_posix(), layout=folder.parent)
             except (OSError, ValueError, KeyError, RuntimeError):
                 # An incomplete sync, a foreign note or an unsupported record has no evidence.
                 continue
+    for kind, key in ambiguous:
+        del records[kind][key]
     return records
 
 
@@ -101,7 +112,7 @@ def _latest_sources(records):
 def _members(episode, sources, cutoff):
     result = set()
     for key in episode["source_ids"]:
-        if key not in sources:
+        if key not in sources or sources[key]["layout"] != episode["layout"]:
             continue
         try:
             added = _instant(episode["source_added_at"][key])
@@ -178,9 +189,9 @@ def _search(topic, sources, episodes, readings, question):
 def _reason_candidate(quote, topic):
     # Bind the topic and the reason to the same clause. When an action has a
     # causal postscript, the requested action must occur before that postscript.
-    for clause in re.split(r"(?<=[.!?;])\s+|[\r\n]+|\s+(?:ama|oysa|ancak)\s+", folded(quote)):
+    for clause in re.split(r"(?<=[.!?;])\s+|[\r\n]+|\s+(?:but|however|ama|oysa|ancak)\s+", folded(quote)):
         if evidence(clause, "reason"):
-            action = re.split(r"\b(?:çünkü|zira)\b", clause, maxsplit=1)[0]
+            action = re.split(r"\b(?:because|so that|[ıi]n order to|so [iı] could|çünkü|zira)\b", clause, maxsplit=1)[0]
             if topic and topic.issubset(terms(action)):
                 return True
     return False
@@ -242,14 +253,13 @@ def _related_experiences(matches, episodes, readings, sources):
 
 def sor(vault: Path, question: str, as_of: str | None = None,
         project: str = "deneyim-bellegi") -> dict:
-    """Kaynağı, ona bağlı model yorumunu ve varsa açık gerekçe adayını döndürür.
+    """Return cited messages, linked hypotheses and candidates for an explicit reason.
 
-    as_of bir UTC gününün tamamını veya saat dilimli ISO anını kapsar.
-    reason_sources yalnızca soru konusuyla aynı cümlede açık bir gerekçe yapısı
-    saptanan özgün metinleri işaretler. Son değerlendirme alıntıdan yapılır.
+    as_of accepts an inclusive UTC date or a timestamp with an offset. A reason
+    candidate must name its subject in the same clause as a causal expression.
     """
     if not isinstance(question, str) or not question.strip():
-        raise ValueError("Soru boş olamaz.")
+        raise ValueError("A nonempty question is required.")
     cutoff = _cutoff(as_of)
     vault = Path(vault).resolve()
     data = _load(vault, project, cutoff)
@@ -260,8 +270,9 @@ def sor(vault: Path, question: str, as_of: str | None = None,
     for row in data["interpretation"].values():
         episode = episodes.get(row["episode_id"])
         if (row["author"] == "model" and row["status"] == "hypothesis" and episode
+                and row["layout"] == episode[0]["layout"]
                 and row["source_ids"] and row["source_ids"][0] in episode[1]
-                and set(row["source_ids"]).issubset(sources)):
+                and all(key in sources and sources[key]["layout"] == row["layout"] for key in row["source_ids"])):
             readings.append(row)
     if cutoff is None and project == "deneyim-bellegi":
         add_document_evidence(vault, sources, episodes, readings)

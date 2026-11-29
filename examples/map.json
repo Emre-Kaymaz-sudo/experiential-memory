@@ -1,0 +1,19 @@
+{
+  "source": {
+    "thread_id": "sample-walk",
+    "message_id": "map-1",
+    "sent_at": "2026-04-03T16:40:00Z",
+    "speaker": "user",
+    "text": "I packed the waterproof map because I needed to read the route back in the rain."
+  },
+  "episode": {
+    "id": "trail-map",
+    "title": "Packing a trail map"
+  },
+  "interpretation": {
+    "id": "map-legibility",
+    "ring": "Valuation",
+    "criterion": "legible when wet",
+    "text": "The speaker expected to use the map in the rain and chose one they could still read."
+  }
+}

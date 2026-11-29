@@ -3,33 +3,57 @@
 const { ItemView, Notice, Plugin } = require("obsidian");
 
 const VIEW = "katmanli-grafik";
-const ROOT = "notes/Kendimi Tanıma/";
-const LAYERS = { Kaynaklar: "source", Deneyimler: "episode", "Çıkarımlar": "interpretation" };
+const LAYOUTS = [
+    { root: "notes/Experience Memory/", anchor: "message",
+        layers: { Sources: "source", Episodes: "episode", Interpretations: "interpretation" } },
+    { root: "notes/Kendimi Tanıma/", anchor: "mesaj",
+        layers: { Kaynaklar: "source", Deneyimler: "episode", "Çıkarımlar": "interpretation" } },
+];
 const MANAGED = /^db-[kdc]-[0-9a-f-]+$/;
-const MEMBER = /^- \[\[(notes\/Kendimi Tanıma\/Kaynaklar\/db-k-[0-9a-f-]+)#\^mesaj\|Kullanıcı mesajı\]\] %%db-member [0-9TZ:.-]+%%$/gm;
+const MEMBER = /^- \[\[([^\n#|[\]]+\/(db-k-[0-9a-f-]+))#\^(message|mesaj)\|(?:User message|Kullanıcı mesajı)\]\] %%db-member [0-9TZ:.-]+%%$/gm;
 const RINGS = [
-    { label: "Duygulanım", radius: .22, color: "rose" },
-    { label: "Bellek ve çağrışım", radius: .32, color: "amethyst" },
-    { label: "Bilinç eşiği", radius: .42, color: "slate", boundary: true },
-    { label: "Sezgi", radius: .50, color: "blue" },
-    { label: "Değer biçme", radius: .59, color: "amber" },
-    { label: "Düşünme", radius: .68, color: "sage" },
-    { label: "Duyum", radius: .77, color: "teal" },
+    { label: "Affect", aliases: ["Duygulanım"], radius: .22, color: "rose" },
+    { label: "Memory and association", aliases: ["Memory", "Association", "Subjective component",
+        "Bellek ve çağrışım", "Bellek", "Çağrışım", "Öznel bileşen"], radius: .32, color: "amethyst" },
+    { label: "Threshold of consciousness", radius: .42, color: "slate", boundary: true },
+    { label: "Intuition", aliases: ["Sezgi"], radius: .50, color: "blue" },
+    { label: "Valuation", aliases: ["Değer biçme"], radius: .59, color: "amber" },
+    { label: "Thinking", aliases: ["Düşünme"], radius: .68, color: "sage" },
+    { label: "Sensation", aliases: ["Duyum"], radius: .77, color: "teal" },
 ];
 const UNASSIGNED = { radius: .84, color: "slate" };
 const TAU = Math.PI * 2;
-const CONTEXT_HEADING = "İlgili Obsidian notları";
-const DOCUMENT_INDEX = ROOT + "Not kaynaklı deneyimler.md";
+const CONTEXT_HEADINGS = new Set(["Related Obsidian notes", "İlgili Obsidian notları"]);
+const DOCUMENT_INDEXES = new Set(LAYOUTS.flatMap(({ root }) =>
+    [root + "Note-backed experiences.md", root + "Not kaynaklı deneyimler.md"]));
+
+function normalized(text) {
+    return String(text || "").trim().toLowerCase().normalize("NFD").replace(/\u0307/g, "").replace(/ı/g, "i");
+}
 
 function ringFor(label) {
-    const key = String(label || "").trim().toLocaleLowerCase("tr");
-    return RINGS.find(ring => !ring.boundary && ring.label.toLocaleLowerCase("tr") === key)
-        || (["bellek", "çağrışım", "öznel bileşen"].includes(key) ? RINGS[1] : UNASSIGNED);
+    const key = normalized(label);
+    return RINGS.find(ring => !ring.boundary &&
+        [ring.label, ...ring.aliases].some(alias => normalized(alias) === key)) || UNASSIGNED;
+}
+
+function noteRing(properties) {
+    return ringFor(properties?.experience_ring ?? properties?.deneyim_halkasi);
+}
+
+function countLabel(count, singular, plural = singular + "s") {
+    return count.toLocaleString("en") + " " + (count === 1 ? singular : plural);
+}
+
+function recordLayout(path) {
+    return LAYOUTS.find(layout => path.startsWith(layout.root));
 }
 
 function classify(file) {
-    if (!file.path.startsWith(ROOT) || !MANAGED.test(file.basename)) return null;
-    return LAYERS[file.path.slice(ROOT.length).split("/")[0]] || null;
+    const layout = recordLayout(file.path);
+    if (!layout || !MANAGED.test(file.basename)) return null;
+    const [folder, name, extra] = file.path.slice(layout.root.length).split("/");
+    return !extra && name === file.basename + ".md" ? layout.layers[folder] || null : null;
 }
 
 function parseNote(text, file, type) {
@@ -43,11 +67,19 @@ function parseNote(text, file, type) {
         return null;
     }
     if (data?.schema !== 1 || data.project !== "deneyim-bellegi" || data.type !== type || data.id !== file.basename) return null;
-    if (type === "source" && (data.speaker !== "user" || typeof data.text !== "string" ||
-        typeof data.sent_at !== "string" || !/^\^mesaj[ \t]*\r?$/m.test(text))) return null;
+    if (type === "source") {
+        const anchor = recordLayout(file.path).anchor;
+        if (data.speaker !== "user" || typeof data.text !== "string" || typeof data.sent_at !== "string" ||
+            !new RegExp("^\\^" + anchor + "[ \\t]*\\r?$", "m").test(text)) return null;
+        data.openRef = file.path + "#^" + anchor;
+    }
     if (type === "episode") {
         if (typeof data.episode_id !== "string" || typeof data.title !== "string") return null;
-        data.source_ids = [...text.replace(/\r\n/g, "\n").matchAll(MEMBER)].map(row => row[1].split("/").pop());
+        const members = [...text.replace(/\r\n/g, "\n").matchAll(MEMBER)].filter(([, path, id, anchor]) =>
+            classify({ path: path + ".md", basename: id }) === "source" &&
+            recordLayout(path).anchor === anchor);
+        data.source_ids = members.map(row => row[2]);
+        data.memberPaths = new Set(members.map(row => row[1] + ".md"));
     }
     if (type === "interpretation" && (data.author !== "model" || data.status !== "hypothesis" ||
         !Array.isArray(data.source_ids) || typeof data.text !== "string")) return null;
@@ -59,7 +91,7 @@ function collectVaultNotes(records, cache) {
     for (const episode of records.filter(record => record.type === "episode")) {
         const metadata = cache.getFileCache(episode.file);
         const headings = metadata?.headings || [];
-        const start = headings.find(heading => heading.level === 2 && heading.heading === CONTEXT_HEADING);
+        const start = headings.find(heading => heading.level === 2 && CONTEXT_HEADINGS.has(heading.heading));
         if (!start) continue;
         const firstLine = start.position.start.line;
         const end = headings.find(heading => heading.level <= 2 && heading.position.start.line > firstLine);
@@ -70,32 +102,33 @@ function collectVaultNotes(records, cache) {
             const file = cache.getFirstLinkpathDest(link.link.split("#")[0], episode.file.path);
             if (file?.extension !== "md" || classify(file)) continue;
             const properties = cache.getFileCache(file)?.frontmatter;
-            const ring = ringFor(properties?.deneyim_halkasi);
+            const ring = noteRing(properties);
             if (ring === UNASSIGNED) continue;
             if (!notes.has(file.path)) {
-                const title = typeof properties.deneyim_grafik_adi === "string" && properties.deneyim_grafik_adi.trim();
-                const explanation = typeof properties.deneyim_islevi === "string" && properties.deneyim_islevi.trim();
-                notes.set(file.path, { file, ring, title: title || file.basename, explanation, episodeIds: new Set() });
+                const title = properties.graph_title ?? properties.deneyim_grafik_adi;
+                const explanation = properties.ring_explanation ?? properties.deneyim_islevi;
+                notes.set(file.path, { file, ring, title: typeof title === "string" && title.trim() || file.basename,
+                    explanation: typeof explanation === "string" && explanation.trim(), episodeIds: new Set() });
             }
             notes.get(file.path).episodeIds.add(episode.episode_id);
         }
     }
-    return [...notes.values()].sort((a, b) => a.title.localeCompare(b.title, "tr") || a.file.path.localeCompare(b.file.path));
+    return [...notes.values()].sort((a, b) => a.title.localeCompare(b.title, "en") || a.file.path.localeCompare(b.file.path));
 }
 
-async function collectDocumentEvidence(vault, registry, records, vaultNotes) {
+async function collectDocumentEvidence(vault, registry, records, vaultNotes, used) {
     let entries;
     try {
         const text = await vault.cachedRead(registry);
         const header = text.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n/)?.[1];
         if (!header || !/^project: deneyim-bellegi\r?$/m.test(header) ||
             !/^visibility: private\r?$/m.test(header) || !/^remote_allowed: false\r?$/m.test(header)) return new Set();
-        entries = JSON.parse(text.match(/^```json deneyim-belge-dizini\r?\n([\s\S]*?)^```\r?$/m)?.[1] || "null");
+        entries = JSON.parse(text.match(/^```json (?:experience-evidence|deneyim-belge-dizini)\r?\n([\s\S]*?)^```\r?$/m)?.[1] || "null");
     } catch {
         return new Set();
     }
     if (!Array.isArray(entries)) return new Set();
-    const episodes = new Set(records.filter(r => r.type === "episode").map(r => r.episode_id));
+    const episodes = new Set(records.filter(r => r.type === "episode" && !r.documentEvidence).map(r => r.episode_id));
     const notes = new Map(vaultNotes.map(n => [n.file.path, n]));
     const watchedPaths = new Set();
     const readings = await Promise.all(entries.map(async (entry) => {
@@ -105,7 +138,7 @@ async function collectDocumentEvidence(vault, registry, records, vaultNotes) {
         const sources = await Promise.all(entry.sources.map(async (source) => {
             if (!source || typeof source.path !== "string" || /[:\\\0]/.test(source.path) ||
                 source.path.split("/").some(part => !part || part.startsWith(".")) ||
-                typeof source.excerpt !== "string" || !source.excerpt.trim() || source.path === DOCUMENT_INDEX) return null;
+                typeof source.excerpt !== "string" || !source.excerpt.trim() || DOCUMENT_INDEXES.has(source.path)) return null;
             watchedPaths.add(source.path);
             const file = vault.getAbstractFileByPath(source.path);
             if (file?.extension !== "md" || classify(file)) return null;
@@ -120,7 +153,6 @@ async function collectDocumentEvidence(vault, registry, records, vaultNotes) {
         }));
         return { entry, sources: sources.filter(Boolean), complete: sources.every(Boolean) };
     }));
-    const used = new Set();
     for (const result of readings) {
         if (!result?.sources.length) continue;
         const { entry, sources } = result;
@@ -141,7 +173,7 @@ async function collectDocumentEvidence(vault, registry, records, vaultNotes) {
             }
             note.episodeIds.add(id);
             note.documentEvidence ||= [];
-            note.documentEvidence.push({ ...source, id, title: entry.title, ring: entry.ring,
+            note.documentEvidence.push({ ...source, id, title: entry.title, ring: ringFor(entry.ring).label,
                 reading: result.complete ? entry.reading : null });
         }
     }
@@ -188,14 +220,15 @@ function buildGraph(records, vaultNotes = []) {
     const sources = new Map([...current.values()].map(record => [record.id, record]));
     const readings = records.filter(r => r.type === "interpretation" && r.source_ids.length &&
         r.source_ids.every(id => sources.has(id)));
-    const episodes = records.filter(r => r.type === "episode").sort((a, b) => a.title.localeCompare(b.title, "tr"));
+    const episodes = records.filter(r => r.type === "episode").sort((a, b) => a.title.localeCompare(b.title, "en"));
     const nodes = [], edges = [], groups = new Map(), byCriterion = new Map();
     for (const [i, episode] of episodes.entries()) {
         const angle = TAU * i / episodes.length - Math.PI / 2;
         const sector = TAU / episodes.length;
         const main = { type: "episode", record: episode, key: episode.id, angle, radius: .90, color: "ink", title: episode.title };
         nodes.push(main);
-        const members = [...new Set(episode.source_ids)].map(id => sources.get(id)).filter(Boolean)
+        const members = [...new Set(episode.source_ids)].map(id => sources.get(id))
+            .filter(record => record && episode.memberPaths.has(record.file.path))
             .sort((a, b) => a.sent_at.localeCompare(b.sent_at));
         const memberIds = new Set(members.map(r => r.id));
         const interpretations = readings.filter(row => row.episode_id === episode.episode_id && memberIds.has(row.source_ids[0]));
@@ -204,7 +237,7 @@ function buildGraph(records, vaultNotes = []) {
         const provenance = members.map((record, j) => {
             const id = record.id;
             const source = { type: "source", record, key: episode.id + "/" + id, angle: angle + arc(j, members.length),
-                radius: 1.02, color: "teal", title: "Kullanıcı mesajı " + (j + 1) };
+                radius: 1.02, color: "teal", title: "User message " + (j + 1) };
             nodes.push(source);
             edges.push({ from: main, to: source, kind: "source" });
             nested.set(id, source);
@@ -213,7 +246,7 @@ function buildGraph(records, vaultNotes = []) {
         const model = interpretations.map((record, j) => {
             const ring = ringFor(record.ring);
             const hypothesis = { type: "interpretation", record, key: record.id, angle: angle + arc(j, interpretations.length),
-                radius: ring.radius, color: ring.color, title: "Model hipotezi" };
+                radius: ring.radius, color: ring.color, title: "Model hypothesis" };
             nodes.push(hypothesis);
             edges.push({ from: main, to: hypothesis, kind: "reading" });
             const peers = record.criterion && byCriterion.get(record.criterion) || [];
@@ -243,9 +276,9 @@ function buildGraph(records, vaultNotes = []) {
 function buildVaultNetwork(files, graph, cache) {
     const byPath = new Map(graph.nodes.filter(node => !node.record.documentEvidence || node.type !== "episode").map(node => [node.record.file.path, node]));
     const all = new Map(), links = [], neighbors = new Map();
-    const sorted = [...files].sort((a,b) => a.path.localeCompare(b.path, "tr"));
+    const sorted = [...files].sort((a,b) => a.path.localeCompare(b.path, "en"));
     for (const [i,file] of sorted.entries()) {
-        const ring = ringFor(cache.getFileCache(file)?.frontmatter?.deneyim_halkasi);
+        const ring = noteRing(cache.getFileCache(file)?.frontmatter);
         const angle = TAU * (i + .5) / sorted.length - Math.PI / 2;
         const node = byPath.get(file.path) || { type: "vault", key: "vault:" + file.path,
             title: file.basename, record: {file, ring}, angle,
@@ -282,12 +315,12 @@ function button(parent, cls, text, action) {
 
 function dateLabel(value) {
     const time = new Date(value);
-    return Number.isFinite(time.getTime()) ? time.toLocaleString("tr-TR", { dateStyle: "medium", timeStyle: "short" }) : "";
+    return Number.isFinite(time.getTime()) ? time.toLocaleString("en", { dateStyle: "medium", timeStyle: "short" }) : "";
 }
 
 class LayerGraphView extends ItemView {
     getViewType() { return VIEW; }
-    getDisplayText() { return "Katmanlı Grafik Görünümü"; }
+    getDisplayText() { return "Layered Experience Graph"; }
     getIcon() { return "orbit"; }
 
     async onOpen() {
@@ -302,16 +335,16 @@ class LayerGraphView extends ItemView {
 
         const header = element(this.contentEl, "header", "kg-header");
         const title = element(header, "div", "");
-        element(title, "h1", "", "Deneyim grafiği");
-        this.counts = element(title, "p", "", "Kayıtlar okunuyor…");
+        element(title, "h1", "", "Experience graph");
+        this.counts = element(title, "p", "", "Loading records…");
         const controls = element(header, "div", "kg-controls");
-        this.toggle = button(controls, "kg-toggle", "Vault ağı", () => {
+        this.toggle = button(controls, "kg-toggle", "Vault network", () => {
             this.showVault = !this.showVault;
             this.toggle.setAttribute("aria-pressed", String(this.showVault));
             this.draw();
         });
         this.toggle.setAttribute("aria-pressed", "true");
-        button(controls, "", "Standart grafik", () => this.leaf.setViewState({ type: "graph", active: true }));
+        button(controls, "", "Standard graph", () => this.leaf.setViewState({ type: "graph", active: true }));
 
         const body = element(this.contentEl, "div", "kg-body");
         this.stage = element(body, "div", "kg-stage");
@@ -322,8 +355,8 @@ class LayerGraphView extends ItemView {
         const panel = element(body, "aside", "kg-panel");
         this.search = element(panel,"input","kg-search");
         this.search.type = "search";
-        this.search.placeholder = "Vault’ta not ara…";
-        this.search.setAttribute("aria-label","Tüm vault notlarında ara");
+        this.search.placeholder = "Search vault notes…";
+        this.search.setAttribute("aria-label","Search all vault notes");
         this.results = element(panel,"div","kg-results");
         this.search.addEventListener("input", () => this.searchNotes());
         this.canvas.addEventListener("click", event => {
@@ -338,7 +371,7 @@ class LayerGraphView extends ItemView {
         });
         this.detail = element(panel, "section", "kg-detail");
         const key = element(panel, "section", "kg-key");
-        element(key, "h2", "", "İçten dışa");
+        element(key, "h2", "", "From the center outward");
         const legend = element(key, "ol", "kg-rings");
         for (const ring of RINGS) {
             const row = element(legend, "li", ring.boundary ? "kg-threshold" : "");
@@ -347,7 +380,7 @@ class LayerGraphView extends ItemView {
             element(row, "span", "", ring.label);
         }
         const kinds = element(key, "ul", "kg-kinds");
-        for (const [cls, name] of [["episode", "Deneyim"], ["hypothesis", "Model hipotezi"], ["source", "Özgün mesaj"], ["note", "Bağlı Obsidian notu"], ["link", "Ortak Kelly ölçütü"]]) {
+        for (const [cls, name] of [["episode", "Experience"], ["hypothesis", "Model hypothesis"], ["source", "Original message"], ["note", "Linked Obsidian note"], ["link", "Shared decision criterion"]]) {
             const row = element(kinds, "li", "");
             element(row, "span", "kg-symbol kg-" + cls);
             element(row, "span", "", name);
@@ -363,8 +396,8 @@ class LayerGraphView extends ItemView {
         }
         const cache = this.app.metadataCache;
         this.registerEvent(cache.on("changed", (file, _, metadata) => {
-            if (classify(file) || metadata.frontmatter?.deneyim_halkasi ||
-                file.path === DOCUMENT_INDEX || this.documentPaths?.has(file.path) ||
+            if (classify(file) || noteRing(metadata.frontmatter) !== UNASSIGNED ||
+                DOCUMENT_INDEXES.has(file.path) || this.documentPaths?.has(file.path) ||
                 this.graph.nodes.some(node => node.type === "note" && node.record.file.path === file.path)) refresh();
         }));
         this.registerEvent(cache.on("resolved", refresh));
@@ -389,12 +422,21 @@ class LayerGraphView extends ItemView {
             }
         }));
         if (this.closed || version !== this.ticks) return;
-        const records = sourceData.filter(Boolean);
+        const uniqueRecords = new Map();
+        for (const record of sourceData.filter(Boolean)) {
+            // A copied managed ID in two layouts has no unique source file.
+            uniqueRecords.set(record.id, uniqueRecords.has(record.id) ? null : record);
+        }
+        const records = [...uniqueRecords.values()].filter(Boolean);
         const vaultNotes = collectVaultNotes(records, this.app.metadataCache);
-        const index = this.app.vault.getAbstractFileByPath(DOCUMENT_INDEX);
-        const documentPaths = index?.extension === "md"
-            ? await collectDocumentEvidence(this.app.vault, index, records, vaultNotes)
-            : new Set();
+        const documentPaths = new Set();
+        const usedIds = new Set();
+        for (const path of DOCUMENT_INDEXES) {
+            const index = this.app.vault.getAbstractFileByPath(path);
+            if (index?.extension !== "md") continue;
+            const paths = await collectDocumentEvidence(this.app.vault, index, records, vaultNotes, usedIds);
+            for (const source of paths) documentPaths.add(source);
+        }
         if (this.closed || version !== this.ticks) return;
         this.documentPaths = documentPaths;
         this.graph = buildGraph(records, vaultNotes);
@@ -403,8 +445,9 @@ class LayerGraphView extends ItemView {
         const counts = this.graph.nodes.reduce((sum, node) => ({ ...sum, [node.type]: sum[node.type] + 1 }),
             { episode: 0, source: 0, interpretation: 0, note: 0 });
         const uniqueSources = new Set(this.graph.nodes.filter(node => node.type === "source").map(node => node.record.id));
-        this.counts.textContent = counts.episode + " deneyim · " + uniqueSources.size + " kaynak · " + counts.interpretation + " hipotez · " + counts.note + " bağlı not";
-        this.counts.textContent += " · " + files.length.toLocaleString("tr-TR") + " vault notu";
+        this.counts.textContent = [countLabel(counts.episode, "experience"), countLabel(uniqueSources.size, "source"),
+            countLabel(counts.interpretation, "hypothesis", "hypotheses"), countLabel(counts.note, "linked note"),
+            countLabel(files.length, "vault note")].join(" · ");
         this.searchNotes();
         this.renderPoints();
         this.renderDetail();
@@ -432,19 +475,19 @@ class LayerGraphView extends ItemView {
 
     openNode(node) {
         const path = node.record.file.path;
-        const ref = node.record.openRef || (node.type === "source" ? path + "#^mesaj" : path);
+        const ref = node.record.openRef || path;
         return this.app.workspace.openLinkText(ref, path, true);
     }
 
     searchNotes() {
         this.results.replaceChildren();
-        const query = this.search.value.trim().toLocaleLowerCase("tr");
+        const query = normalized(this.search.value);
         if (!query || !this.network) return;
         const searchable = [...this.network.all.values(), ...this.graph.nodes.filter(node =>
             node.type === "episode" && node.record.documentEvidence)];
-        const matches = searchable.filter(node => node.title.toLocaleLowerCase("tr").includes(query) ||
-            (!node.record.openRef && node.record.file.path.toLocaleLowerCase("tr").includes(query)));
-        element(this.results,"small","",matches.length + " eşleşme");
+        const matches = searchable.filter(node => normalized(node.title).includes(query) ||
+            (!(node.type === "episode" && node.record.documentEvidence) && normalized(node.record.file.path).includes(query)));
+        element(this.results,"small","",countLabel(matches.length, "match", "matches"));
         this.listFiles(this.results,matches);
     }
 
@@ -452,7 +495,7 @@ class LayerGraphView extends ItemView {
         let start = 0;
         const more = () => {
             for (const node of nodes.slice(start,start+20)) {
-                const label = node.record.openRef ? node.title : node.record.file.path.replace(/\.md$/, "");
+                const label = node.type === "episode" && node.record.documentEvidence ? node.title : node.record.file.path.replace(/\.md$/, "");
                 const item = button(parent,"kg-related",label,() => {
                     this.search.value = "";
                     this.results.replaceChildren();
@@ -462,7 +505,7 @@ class LayerGraphView extends ItemView {
             }
             start += 20;
             if (start < nodes.length) {
-                const next = button(parent,"kg-related","Sonraki notları göster",() => {next.remove();more();});
+                const next = button(parent,"kg-related","Show more notes",() => {next.remove();more();});
             }
         };
         more();
@@ -472,12 +515,12 @@ class LayerGraphView extends ItemView {
         this.detail.replaceChildren();
         const selected = this.selected;
         if (!selected) {
-            element(this.detail, "h2", "", "Bir deneyim seç");
-            element(this.detail, "p", "", "Deneyim adlarına veya halkalardaki kare not düğümlerine tıkla.");
+            element(this.detail, "h2", "", "Select an experience");
+            element(this.detail, "p", "", "Select an experience by name, or select a square to read its source note.");
             const notes = this.graph.nodes.filter(node => node.type === "note");
             if (notes.length) {
                 const browser = element(this.detail, "details", "kg-note-browser");
-                element(browser, "summary", "", "Bağlı Obsidian notları");
+                element(browser, "summary", "", "Linked Obsidian notes");
                 for (const { label } of RINGS) {
                     const items = notes.filter(node => node.record.ring.label === label);
                     if (!items.length) continue;
@@ -486,52 +529,52 @@ class LayerGraphView extends ItemView {
                 }
             }
             const pair = this.graph.edges.find(edge => edge.kind === "criterion");
-            if (pair) button(this.detail, "kg-related", "Ortak ölçütü gör", () => this.select(pair.from));
+            if (pair) button(this.detail, "kg-related", "Explore a shared criterion", () => this.select(pair.from));
             return;
         }
         const record = selected.record;
         element(this.detail, "h2", "", selected.title);
-        button(this.detail, "kg-clear", "Seçimi temizle", () => this.select(null));
+        button(this.detail, "kg-clear", "Clear selection", () => this.select(null));
         if (selected.type === "source") element(this.detail, "p", "kg-detail-time", dateLabel(record.sent_at));
         if (selected.type === "interpretation") {
-            element(this.detail, "p", "kg-detail-time", [record.ring, dateLabel(record.created_at)].filter(Boolean).join(" · "));
+            element(this.detail, "p", "kg-detail-time", [ringFor(record.ring).label, dateLabel(record.created_at)].filter(Boolean).join(" · "));
             element(this.detail, "p", "kg-reading-text", record.text);
         }
-        button(this.detail, "kg-open", selected.type === "source" ? "Özgün mesajı aç" : "Obsidian notunu aç", () => this.openNode(selected));
+        button(this.detail, "kg-open", selected.type === "source" ? "Open original message" : "Open Obsidian note", () => this.openNode(selected));
         if (selected.type === "episode" && record.documentEvidence) {
-            element(this.detail, "p", "kg-detail-time", "Obsidian notuna dayanan deneyim");
+            element(this.detail, "p", "kg-detail-time", "Experience supported by a note");
         }
         const adjacent = this.network?.neighbors.get(record.file.path);
         if (adjacent) {
             const details = element(this.detail,"details","kg-note-browser");
             details.open = selected.type === "vault";
-            element(details,"summary","",adjacent.size + " bağlantılı vault notu");
+            element(details,"summary","",countLabel(adjacent.size, "linked vault note"));
             this.listFiles(details,[...adjacent].sort().map(path => this.network.all.get(path)));
         }
         if (selected.type === "vault") {
-            element(this.detail,"p","kg-detail-time",record.ring.label || "Henüz işlev halkası atanmamış");
+            element(this.detail,"p","kg-detail-time",record.ring.label || "No ring assigned");
             return;
         }
         if (selected.type === "note") {
-            const role = element(this.detail, "p", "kg-note-role", record.ring.label + " · Obsidian notu");
+            const role = element(this.detail, "p", "kg-note-role", record.ring.label + " · Obsidian note");
             role.dataset.tone = selected.color;
             if (record.explanation) element(this.detail, "p", "kg-reading-text", record.explanation);
             for (const evidence of record.documentEvidence || []) {
-                element(this.detail, "h3", "", "Not dayanağı · " + evidence.title);
+                element(this.detail, "h3", "", "Note evidence · " + evidence.title);
                 element(this.detail, "p", "kg-reading-text", evidence.excerpt);
                 if (evidence.reading) {
-                    element(this.detail, "p", "kg-detail-time", evidence.ring + " · Modelin halka yorumu");
+                    element(this.detail, "p", "kg-detail-time", evidence.ring + " · Model interpretation");
                     element(this.detail, "p", "kg-reading-text", evidence.reading);
                 } else {
-                    element(this.detail, "p", "kg-detail-time", "Bu yorumun diğer dayanaklarından biri doğrulanamadı.");
+                    element(this.detail, "p", "kg-detail-time", "Another passage cited for this interpretation could not be verified.");
                 }
-                button(this.detail, "kg-related", "Kaynak pasajı aç", () => {
+                button(this.detail, "kg-related", "Open source passage", () => {
                     const ref = record.file.path + (evidence.heading ? "#" + evidence.heading : "");
                     return this.app.workspace.openLinkText(ref, record.file.path, true);
                 });
             }
             const related = element(this.detail, "div", "kg-detail-links");
-            element(related, "h3", "", "Bağlı deneyimler");
+            element(related, "h3", "", "Linked experiences");
             for (const id of record.episodeIds) {
                 const episode = this.graph.groups.get(id)?.main;
                 if (episode) button(related, "kg-related", episode.title, () => this.select(episode));
@@ -547,7 +590,7 @@ class LayerGraphView extends ItemView {
         }
         if (selected.type === "episode" && group.notes.length) {
             const notes = element(this.detail, "div", "kg-detail-links");
-            element(notes, "h3", "", "Bağlı Obsidian notları");
+            element(notes, "h3", "", "Linked Obsidian notes");
             for (const note of group.notes) {
                 button(notes, "kg-related", note.title + " · " + note.record.ring.label, () => this.select(note));
             }
@@ -657,7 +700,7 @@ class LayerGraphView extends ItemView {
         ctx.font = (unit < 220 ? "10" : "11") + "px " + style.fontFamily;
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.fillText("Merkez", center.x, center.y);
+        ctx.fillText("Center", center.x, center.y);
 
         for (const node of this.graph.nodes) {
             const point = position(node);
@@ -671,7 +714,7 @@ class LayerGraphView extends ItemView {
                 (point.y > center.y ? "below" : "above");
         }
         this.stageHint.textContent = this.showVault && this.network
-            ? this.network.all.size.toLocaleString("tr-TR") + " not · " + this.network.links.length.toLocaleString("tr-TR") + " yönlü bağlantı"
+            ? countLabel(this.network.all.size, "note") + " · " + countLabel(this.network.links.length, "directed link")
             : "";
     }
 }
@@ -679,8 +722,8 @@ class LayerGraphView extends ItemView {
 module.exports = class LayerGraphPlugin extends Plugin {
     onload() {
         this.registerView(VIEW, leaf => new LayerGraphView(leaf));
-        this.addRibbonIcon("orbit", "Katmanlı Grafik Görünümü", () => this.activate());
-        this.addCommand({ id: "ac", name: "Aç", callback: () => this.activate() });
+        this.addRibbonIcon("orbit", "Layered Experience Graph", () => this.activate());
+        this.addCommand({ id: "ac", name: "Open", callback: () => this.activate() });
         this.app.workspace.onLayoutReady(async () => {
             const state = await this.loadData();
             if (!state?.opened && this.app.workspace.getLeavesOfType("graph").length) await this.activate();
@@ -701,7 +744,7 @@ module.exports = class LayerGraphPlugin extends Plugin {
             const state = await this.loadData();
             if (!state?.opened) await this.saveData({ ...state, opened: true });
         } catch {
-            new Notice("Katmanlı grafik açılamadı.");
+            new Notice("Could not open the experience graph.");
         }
     }
 };

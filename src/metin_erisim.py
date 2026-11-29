@@ -1,14 +1,8 @@
-"""İlk kör deneydeki sözcüksel erişim ve sıralama birleştirmesi.
+"""Lexical retrieval and reciprocal rank fusion for the blind evaluation.
 
-sources.json ve queries.json satırlarında id/text, wiki.json ve layer.json
-satırlarında text/sources kullanılır. Yalnız text dizine girer. Başlıklar ve
-sohbet, tarih, vaka, soru kategorisi gibi ek alanlar aramaya katılmaz.
-
-Her temsil ayrı FTS5 dizininde BM25 ile aranır. Eşit BM25 puanları aynı sırayı
-alır. Bir temsilde bir kaynağın ilk belge sırası kullanılır. Ham, wiki ve katman
-sıralamaları eşit ağırlıklı reciprocal rank fusion (k=60) ile birleştirilir.
-Eşitlikte en iyi tekil sıra, sonra kaynak kimliği belirleyicidir. Her kolda
-en çok dört farklı ham kaynak kimliği döner. Eşleşmeyen kollar boş kalır.
+Only document text enters the BM25 indexes. Ties share a rank within each
+index. Equal-weight reciprocal rank fusion (k=60) returns up to four distinct
+sources, breaking ties by best individual rank and then by source ID.
 """
 
 import re
@@ -22,22 +16,24 @@ STOP_WORDS = frozenset(
     "acaba ait ama ancak bana bazı ben benim beni bir bize bu bunu burada da daha "
     "de diye en gibi hangi hatırlıyor hem her için ile ilgili ise kaç kadar ki kim "
     "mı mi mu mü nasıl ne neden nedir niçin o olan olarak sonra şu ve veya ya "
-    "yani".split()
+    "yani a an and are as at be by did do does for from had has have how i ı in "
+    "is it its me my of on or our that the their them these this those to was "
+    "we were what when where which who why with would you your".split()
 )
 TURKISH_I = str.maketrans({"I": "ı", "İ": "i"})
 
 
 def terms(text):
-    """Türkçe harf dönüşümü ve sabit beş karakterlik öneklerle dizin terimleri."""
+    """Index words with Turkish-aware case folding and fixed five-character prefixes."""
     folded = unicodedata.normalize("NFC", text).translate(TURKISH_I).lower()
-    return [word[:5] for word in re.findall(r"[^\W_]+", folded)
+    return [word[:5].replace("ı", "i") for word in re.findall(r"[^\W_]+", folded)
             if word not in STOP_WORDS]
 
 
 def field(row, name, where):
     value = row.get(name) if isinstance(row, dict) else None
     if not isinstance(value, str) or (name == "id" and not value.strip()):
-        raise ValueError(f"{where}: {name} alanı geçersiz")
+        raise ValueError(f"{where}: invalid field {name}")
     return value
 
 
@@ -47,7 +43,7 @@ def identified(rows, filename):
         where = f"{filename}[{line}]"
         key = field(row, "id", where)
         if key in result:
-            raise ValueError(f"{where}: yinelenen kimlik")
+            raise ValueError(f"{where}: duplicate ID")
         result[key] = field(row, "text", where)
     return result
 
@@ -59,15 +55,15 @@ def linked_documents(rows, sources, filename):
         text = field(row, "text", where)
         refs = row.get("sources")
         if not isinstance(refs, list) or not refs:
-            raise ValueError(f"{where}: sources boş olmayan bir liste olmalı")
+            raise ValueError(f"{where}: sources must be a nonempty list")
         if any(not isinstance(ref, str) or ref not in sources for ref in refs):
-            raise ValueError(f"{where}: bilinmeyen kaynak kimliği")
+            raise ValueError(f"{where}: unknown source ID")
         documents.append((text, sorted(set(refs))))
     return documents
 
 
 def index(db, name, documents):
-    # Tablo adları yalnızca aşağıdaki sabitlerden gelir.
+    # Table names come from fixed internal constants.
     db.execute(f"CREATE VIRTUAL TABLE {name} USING fts5(body, "
                "tokenize='unicode61 remove_diacritics 0')")
     db.executemany(f"INSERT INTO {name}(body) VALUES (?)",

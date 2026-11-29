@@ -194,7 +194,7 @@ def coping(db, as_of=LATEST):
                    ROW_NUMBER() OVER (
                        PARTITION BY episode_id ORDER BY said_on DESC, id DESC
                    ) AS priority
-            FROM eligible WHERE ring = 'Duygulanım' AND cue = 'gerilim'
+            FROM eligible WHERE ring IN ('Affect', 'Duygulanım') AND cue IN ('tension', 'gerilim')
                 AND author IN ('curator','user') AND status = 'confirmed'
         ), ranked AS (
             SELECT a.*, s.quote, s.source,

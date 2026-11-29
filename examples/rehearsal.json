@@ -1,0 +1,249 @@
+{
+  "episodes": [
+    {
+      "id": "p1",
+      "title": "First rehearsal",
+      "topic": "Music"
+    },
+    {
+      "id": "p2",
+      "title": "Rehearsal with a conductor",
+      "topic": "Music"
+    },
+    {
+      "id": "s1",
+      "title": "Conference talk",
+      "topic": "Public speaking"
+    }
+  ],
+  "statements": [
+    {
+      "id": "p-tension",
+      "episode_id": "p1",
+      "quote": "I tensed up during the rest.",
+      "source": "Nov 18 · Rehearsal notebook §1",
+      "speaker": "user",
+      "said_on": "2026-11-18",
+      "ring": "Affect",
+      "cue": "tension"
+    },
+    {
+      "id": "p-timing",
+      "episode_id": "p1",
+      "quote": "On the recording I could hear myself come in before the piano.",
+      "source": "Nov 18 · Rehearsal notebook §2",
+      "speaker": "user",
+      "said_on": "2026-11-18",
+      "ring": "Sensation",
+      "cue": "timing"
+    },
+    {
+      "id": "p-goal",
+      "episode_id": "p1",
+      "quote": "I wanted to come in with the pianist.",
+      "source": "Nov 18 · Rehearsal notebook §3",
+      "speaker": "user",
+      "said_on": "2026-11-18",
+      "ring": "Thinking",
+      "cue": null
+    },
+    {
+      "id": "p-option",
+      "episode_id": "p1",
+      "quote": "I could have listened for the pianist’s first note and timed my entrance to it.",
+      "source": "Nov 18 · Rehearsal notebook §4",
+      "speaker": "user",
+      "said_on": "2026-11-18",
+      "ring": "Thinking",
+      "cue": null
+    },
+    {
+      "id": "p-criterion",
+      "episode_id": "p1",
+      "quote": "At the first rehearsal and at the talk I had to work out whether it was my turn. With the conductor I had a clear cue.",
+      "source": "Nov 20 · Comparing the three events §1",
+      "speaker": "user",
+      "said_on": "2026-11-20",
+      "ring": "Thinking",
+      "cue": null
+    },
+    {
+      "id": "c-tension",
+      "episode_id": "p2",
+      "quote": "I felt tense waiting for the conductor’s cue.",
+      "source": "Nov 19 · Conducted rehearsal §1",
+      "speaker": "user",
+      "said_on": "2026-11-19",
+      "ring": "Affect",
+      "cue": "tension"
+    },
+    {
+      "id": "c-signal",
+      "episode_id": "p2",
+      "quote": "I saw the conductor give me my cue.",
+      "source": "Nov 19 · Conducted rehearsal §2",
+      "speaker": "user",
+      "said_on": "2026-11-19",
+      "ring": "Sensation",
+      "cue": "signal"
+    },
+    {
+      "id": "c-timing",
+      "episode_id": "p2",
+      "quote": "Listening back, I could hear us both come in on the downbeat.",
+      "source": "Nov 19 · Conducted rehearsal §3",
+      "speaker": "user",
+      "said_on": "2026-11-19",
+      "ring": "Sensation",
+      "cue": "timing"
+    },
+    {
+      "id": "c-option",
+      "episode_id": "p2",
+      "quote": "If I missed the entrance, I couldn’t stop everyone and take it again.",
+      "source": "Nov 19 · Conducted rehearsal §4",
+      "speaker": "user",
+      "said_on": "2026-11-19",
+      "ring": "Thinking",
+      "cue": null
+    },
+    {
+      "id": "c-criterion",
+      "episode_id": "p2",
+      "quote": "With the conductor, I had a clear signal that it was my turn.",
+      "source": "Nov 20 · Comparing the three events §3",
+      "speaker": "user",
+      "said_on": "2026-11-20",
+      "ring": "Thinking",
+      "cue": null
+    },
+    {
+      "id": "s-tension",
+      "episode_id": "s1",
+      "quote": "I felt tense waiting for someone to answer my question.",
+      "source": "Nov 17 · Talk notes §1",
+      "speaker": "user",
+      "said_on": "2026-11-17",
+      "ring": "Affect",
+      "cue": "tension"
+    },
+    {
+      "id": "s-silence",
+      "episode_id": "s1",
+      "quote": "The room went quiet after my question.",
+      "source": "Nov 17 · Talk notes §2",
+      "speaker": "user",
+      "said_on": "2026-11-17",
+      "ring": "Sensation",
+      "cue": "silence"
+    },
+    {
+      "id": "s-turn",
+      "episode_id": "s1",
+      "quote": "I thought it was up to me to fill the silence.",
+      "source": "Nov 17 · Talk notes §3",
+      "speaker": "user",
+      "said_on": "2026-11-17",
+      "ring": "Thinking",
+      "cue": "turn-taking"
+    },
+    {
+      "id": "s-model",
+      "episode_id": "s1",
+      "quote": "Maybe you could have rephrased the question.",
+      "source": "Nov 19 · Assistant suggestion",
+      "speaker": "model",
+      "said_on": "2026-11-19",
+      "ring": "Thinking",
+      "cue": null
+    },
+    {
+      "id": "s-criterion",
+      "episode_id": "s1",
+      "quote": "During the talk I had to work out whether it was my turn to speak again.",
+      "source": "Nov 20 · Comparing the three events §2",
+      "speaker": "user",
+      "said_on": "2026-11-20",
+      "ring": "Thinking",
+      "cue": null
+    },
+    {
+      "id": "s-later",
+      "episode_id": "s1",
+      "quote": "Thinking back, I remember considering a different way to ask the question that day.",
+      "source": "Nov 24 · Follow-up §1",
+      "speaker": "user",
+      "said_on": "2026-11-24",
+      "ring": "Memory",
+      "cue": null
+    }
+  ],
+  "constructs": [
+    {
+      "id": "turn-taking-v1",
+      "left_label": "I had to work out whose turn it was",
+      "right_label": "I had a clear cue",
+      "source_statement": "p-criterion"
+    }
+  ],
+  "placements": [
+    {
+      "id": "placement-p1",
+      "construct_id": "turn-taking-v1",
+      "episode_id": "p1",
+      "pole": "left",
+      "source_statement": "p-criterion"
+    },
+    {
+      "id": "placement-p2",
+      "construct_id": "turn-taking-v1",
+      "episode_id": "p2",
+      "pole": "right",
+      "source_statement": "c-criterion"
+    },
+    {
+      "id": "placement-s1",
+      "construct_id": "turn-taking-v1",
+      "episode_id": "s1",
+      "pole": "left",
+      "source_statement": "s-criterion"
+    }
+  ],
+  "appraisals": [
+    {
+      "id": "goal-p1",
+      "episode_id": "p1",
+      "dimension": "goal",
+      "value": "Come in with the pianist",
+      "source_statement": "p-goal"
+    },
+    {
+      "id": "option-p1",
+      "episode_id": "p1",
+      "dimension": "coping",
+      "value": "available",
+      "source_statement": "p-option"
+    },
+    {
+      "id": "option-p2",
+      "episode_id": "p2",
+      "dimension": "coping",
+      "value": "unavailable",
+      "source_statement": "c-option"
+    },
+    {
+      "id": "option-s-model",
+      "episode_id": "s1",
+      "dimension": "coping",
+      "value": "available",
+      "source_statement": "s-model"
+    },
+    {
+      "id": "option-s-later",
+      "episode_id": "s1",
+      "dimension": "coping",
+      "value": "available",
+      "source_statement": "s-later"
+    }
+  ]
+}

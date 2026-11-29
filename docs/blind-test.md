@@ -1,52 +1,56 @@
-# Üç kollu kör test
+# Three-arm blind retrieval trial
 
-Bir deneyimi hatırlatan soruya hangi dizinin daha uygun kaynakları getirdiğini ölçebilirsin. Aynı soru, erken mesaj havuzu, yanıtlayıcı ve yazı bütçesi üç kolda ortaktır.
+This trial compares the passages each index brings back for the same question about a past decision. All three arms use the same source pool, answerer, prompt, and answer length.
 
-| Kol | Kaynakları sıralamada kullanılan bilgi |
+| Arm | Indexes used to find passages |
 | --- | --- |
-| wiki | Özgün mesajlar ve olayların kısa, kaynaklı özetleri |
-| criteria | Wiki koluna ek olarak, kişinin bir seçim yaparken kullandığı ölçütlere bağlanan pasajlar |
-| jung | Ölçüt koluna ek olarak, deneyimin hangi yönünün öne çıktığını tarif eden kaynaklı halka yorumları |
+| Wiki | Original messages and short, source-linked event summaries |
+| Criteria | Wiki plus notes linking choices to the person's stated reasons |
+| Jung | Criteria plus source-linked interpretations of what the person noticed or emphasized |
 
-Dizinlerin her biri SQLite FTS5 ile aranır. Sıralamalar birleştirilir. Her kol en fazla dört özgün pasaj getirir. Yanıtlayıcı yalnızca bu pasajları görür. Aynı soru için aynı pasaj kümesi bir kez yanıtlanır. Ölçülen şey ek dizinin kaynak bulmaya katkısıdır. Aynı cevabı beğenmek, o cevabın öne sürdüğü gerekçeyi tarihsel olarak doğrulamaz.
+SQLite FTS5 ranks matches within each index. The runner combines rankings and selects up to four original passages per arm. The answerer sees the passages and the question. Identical passage sets for the same question share one answer. A participant's vote measures how well an answer fits their recollection. Historical accuracy requires independent evidence.
 
-## Temsili tur
+## Run the example
 
-[Örnek veri](../examples/blind/input.json) bu proje için yazılmış hayalî radyo, baskı ve yürüyüş kayıtlarından oluşur. Komutları proje kökünde çalıştır. Aşağıdaki kopyalama komutu yeni bir kardeş dizin oluşturur. Böylece turdaki cevaplar, kişisel oylar ve yöntem anahtarı proje dışında kalır.
+The [example input](../examples/blind/input.json) contains fictional radio, printmaking, workshop, and hiking conversations. From the project root, copy it to a fresh directory outside the repository and freeze the questions, source packets, and randomized A/B/C assignments.
 
 ```shell
-python -c "import shutil; shutil.copytree('examples/blind', '../deneyim-kor-deneme')"
-python -m evals.kor_uc prepare ../deneyim-kor-deneme --prompt prompts/master-prompt.md
+python -c "import shutil; shutil.copytree('examples/blind', '../blind-trial')"
+python -m evals.blind prepare ../blind-trial --prompt prompts/master-prompt.md
 ```
 
-1. Yanıtlayıcıya yalnız `packets.json` ver. `prompt` bütün paketler için geçerlidir. Her paketin sorusunu sadece kendi `sources` alanındaki pasajlarla, en fazla 85 kelimeyle yanıtlasın. Dayanak gösterirken pasaj kimliğini kullansın. Bir gerekçe belirsizse bunu belirtebilir.
-2. Yanıtları tur dizinindeki `answers.json` dosyasına yerleştir. Biçim aşağıdadır. Örnekteki kimliğin yerine `packets.json` içindeki gerçek kimlikleri kullan. Her paketin bir girişi olmalı.
-3. Kartları oluştur. Yöntem anahtarını `key.private.json` içinde kapalı tut. Girdinin ve kartların sonradan değişip değişmediğini kontrol etmek için `key.sha256` ve `cards.sha256` değerlerini oylama öncesinde kaydedebilirsin.
+1. Give the answerer only `packets.json`. Ask them to follow its shared prompt, cite passage IDs, and answer each question using only the sources in that packet. Each answer may use up to 85 words. When the sources omit a reason, the answer can say so.
+2. Save one answer per packet in `answers.json` in the run directory. Replace the placeholder ID below with an actual ID from `packets.json`.
+3. Generate the cards. Keep `key.private.json` private until scoring. You can record `key.sha256` and `cards.sha256` separately before voting to verify the original files later.
 
 ```json
-{"paket-kimliği": "Pasajlara dayanan kısa yanıt."}
+{"packet-id": "A short answer citing the supplied passages."}
 ```
 
 ```shell
-python -m evals.kor_uc blind ../deneyim-kor-deneme
+python -m evals.blind blind ../blind-trial
 ```
 
-4. Katılımcıya `Kor-kartlar.md` göster. Her soruda A/B/C sırası ayrı karıştırılır. Birden fazla cevap kendisine uyabilir. Hiçbirini seçmeyebilir. Kişisel uyum oylarını `votes.json` olarak kaydet. Aşağıdaki değerler yalnız biçim örneğidir. Üçüncü soru kaynak kontrolüdür ve bu dosyada yer almaz.
-5. İstenirse, yöntemi bilmeyen bir değerlendirici kaynak kontrolünü ayrı puanlar. Örnekte `control-checks.json` biçimi `{"3": ["A", "C"]}` olur. Bu dosya verilmezse kontrol sonucu değerlendirilmemiş olarak kalır.
+4. Show the participant `cards.md`. Each question has its own randomized A/B/C order. Record the labels that fit each personal question in `votes.json`. Multiple selections are valid. An empty list rejects all three answers. The example's third question is a source check, so it has no entry in this file.
+5. Optionally, have a reviewer who has not seen the key mark answers that handle the source check correctly. For example, `control-checks.json` can contain `{"3": ["A", "C"]}`. Skipping that file leaves the control unscored.
 
 ```json
 {"1": ["A", "B"], "2": []}
 ```
 
 ```shell
-python -m evals.kor_uc score ../deneyim-kor-deneme
+python -m evals.blind score ../blind-trial
 ```
 
-`Sonuc.json` üç ikili karşılaştırmayı, kaynak kontrollerini, ham oyları ve eşdeğer metinlere genişletilmiş oyları içerir. İkisi de seçildiyse `both_selected`, yalnız üçüncü kol seçildiyse `both_unranked`, sorunun tüm cevapları reddedildiyse `all_rejected` sayılır. Birebir aynı görünen cevaplardan birini seçmek o metni gösteren tüm kolları kabul etmek anlamına gelir.
+Read `results.json` for the three pairwise comparisons, control checks, assignments, and votes. Selecting one copy of an identical answer credits all labels that displayed it. For each pair, `both_selected` means both answers were accepted, `both_unranked` means only the third arm was accepted, and `all_rejected` means none were accepted.
 
-## Kendi verinle kullanma
+## Use your own conversations
 
-- Her mesajın `id`, `chat`, saat dilimli `sent_at` ve `text` alanını doldur. Kaynak kimlikleri benzersiz olmalı. Aynı sohbetin sonraki mesajlarını `holdouts` listesine yalnız kimlik, sohbet ve zamanla yazabilirsin. Saklı bir mesajla aynı anda veya sonrasında yazılmış bir mesaj aynı sohbetin erken havuzuna girerse hazırlık durur.
-- Önce erken mesajlardan `wiki`, `criteria` ve `jung` dizinlerini hazırla. Her satırda kısa bir `text` ve destekleyen erken mesaj kimliklerinden oluşan `sources` listesi bulunur. Ek katmanı dolduracak dayanak yoksa boş liste geçerlidir.
-- Soruları sonradan yaz. Kişisel uyum sorularına ek olarak cevap için yeterli dayanak bulunmayan en az bir `control: true` sorusu koy. Sonraki sohbetlerden türetilen notların, başlıkların veya özetlerin erken dizinlere sızmasını veri hazırlayan kişi denetler.
-- Gerçek bir karşılaştırmada kişisel oyları kullanıcı verir. Bu araç model çağırmaz ve oy üretmez. Dizin hazırlama emeğini, klinik geçerliği veya birden çok kullanıcıya genellenebilirliği ölçmez.
+- Give every source a unique `id`, a `chat`, a time-zone-aware `sent_at`, and its original `text`. A later message used as a holdout only needs its ID, chat, and timestamp. The runner rejects any source at or after its chat's first holdout.
+- Build the `wiki`, `criteria`, and `jung` indexes from the early messages before writing evaluation questions. Each index entry has `text` and a list of supporting source IDs. Use an empty index if the early messages offer no evidence for that layer.
+- Write personal-fit questions and at least one negative control with `"control": true` whose answer is missing from the sources. The person preparing the input must check for information from later chats in derived notes or summaries.
+- Collect personal-fit votes from the participant. The tool runs locally and makes no model calls. Interpretation costs, clinical validity, and performance for other people require separate evaluation.
+
+## Continue an existing trial
+
+Either module name, `evals.blind` or `evals.kor_uc`, can resume an existing run. An older assignment key keeps its original card text, filenames (`Kor-kartlar.md`, `Sonuc.json`), and hashes. Recounting an older report that predates credit for identical answers produces `Sonuc-esdeger.json` beside the original.

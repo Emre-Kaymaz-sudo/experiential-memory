@@ -9,18 +9,19 @@ from pathlib import Path
 from src.bellek import coping, load_dataset, open_store, recall, related
 
 
-EXAMPLE = Path(__file__).parent / "examples" / "prova.json"
+EXAMPLE = Path(__file__).parent / "examples" / "rehearsal.json"
 SNAPSHOT = "2026-11-20"
 FOLLOW_UP = "2026-11-24"
 GOALS = {
-    "timing": ("Doğru anda girmek", ("isaret", "zamanlama")),
-    "silence": ("Sessizliği doldurma sorumluluğu", ("sessizlik", "soz-sirasi")),
+    "timing": ("Come in on time", ("signal", "timing")),
+    "silence": ("Decide who should fill a silence", ("silence", "turn-taking")),
 }
 COPING_LABELS = {
-    "available": "Müdahale seçeneği gördüm",
-    "unavailable": "Müdahale seçeneği görmedim",
-    "unknown": "Kullanıcı beyanı yok",
+    "available": "Saw a way to intervene",
+    "unavailable": "Saw no way to intervene",
+    "unknown": "No account from the speaker",
 }
+LEGACY_CUES = {"signal": "isaret", "timing": "zamanlama", "silence": "sessizlik", "turn-taking": "soz-sirasi"}
 
 
 def display_item(row, detail, source=None, quote=None):
@@ -38,9 +39,9 @@ def assessment_items(rows):
     for row in rows:
         detail = COPING_LABELS[row["state"]]
         if "coping" in row["conflicts"]:
-            detail = "Aynı güne ait yanıtlar çelişiyor"
+            detail = "Accounts from the same day disagree"
         elif row["state"] == "unknown" and row["evidence"]:
-            detail = "Kullanıcı belirsizlik bildirdi"
+            detail = "The speaker was unsure"
         item = {
             **display_item(row, detail, row["source"], row["evidence"]),
             "goal": row["goal"],
@@ -58,7 +59,7 @@ def ranked_items(db, cues):
         {
             **display_item(
                 row,
-                f"{row['hits']} amaç ipucu eşleşti" if cues else "Amaç seçilmedi",
+                f"Matching cues: {row['hits']}" if cues else "No goal selected",
                 row["source"],
                 row["evidence"],
             ),
@@ -68,9 +69,9 @@ def ranked_items(db, cues):
     ]
 
 
-def comparison(db):
+def comparison(db, *, legacy=False):
     topic_matches = related(db, "p1", as_of=SNAPSHOT)
-    construct_matches = related(db, "p1", "sira-v1", as_of=SNAPSHOT)
+    construct_matches = related(db, "p1", "sira-v1" if legacy else "turn-taking-v1", as_of=SNAPSHOT)
     snapshot = coping(db, as_of=SNAPSHOT)
     return {
         "cases": {
@@ -83,7 +84,7 @@ def comparison(db):
             },
             "scherer": {
                 "before": [
-                    display_item(row, "Gerilim bildirildi", row["affect_source"], row["affect_quote"])
+                    display_item(row, "Reported tension", row["affect_source"], row["affect_quote"])
                     for row in snapshot
                 ],
                 "after": assessment_items(snapshot),
@@ -91,7 +92,8 @@ def comparison(db):
             },
             "conway": {
                 "before": ranked_items(db, []),
-                **{key: ranked_items(db, cues) for key, (_, cues) in GOALS.items()},
+                **{key: ranked_items(db, [LEGACY_CUES[c] for c in cues] if legacy else cues)
+                   for key, (_, cues) in GOALS.items()},
             },
         }
     }
@@ -99,15 +101,15 @@ def comparison(db):
 
 def print_comparison(result):
     headings = {
-        "kelly": {"before": "Aynı konu", "after": "Aynı kişisel ölçüt"},
+        "kelly": {"before": "Same topic", "after": "Same personal criterion"},
         "scherer": {
-            "before": "Gerilim bildirenler",
-            "after": "20 Kasım'a kadar bildirilen seçenekler",
-            "later": "24 Kasım'a kadar bildirilen seçenekler",
+            "before": "Who reported tension",
+            "after": "Options reported by November 20",
+            "later": "Options reported by November 24",
         },
-        "conway": {"before": "Amaçsız liste", **{k: v[0] for k, v in GOALS.items()}},
+        "conway": {"before": "Without a retrieval goal", **{k: v[0] for k, v in GOALS.items()}},
     }
-    print("Kurgusal arşiv · İlk prova / Duygulanım")
+    print("Rehearsals and a conference talk (fictional records)")
     for model, views in result["cases"].items():
         print(f"\n{model.capitalize()}")
         for key, items in views.items():
@@ -120,22 +122,25 @@ def print_comparison(result):
                 elif item["quote"]:
                     print(f"      “{item['quote']}” ({item['source']})")
                 if item.get("goal"):
-                    print(f"      Amaç · {item['goal']} ({item['goal_source']})")
+                    print(f"      Goal · {item['goal']} ({item['goal_source']})")
                 for dimension, alternatives in item.get("conflicts", {}).items():
-                    field = "Amaç" if dimension == "goal" else "Müdahale seçeneği"
+                    field = "Goal" if dimension == "goal" else "Option"
                     for alternative in alternatives:
                         print(f"      {field} · “{alternative['quote']}” ({alternative['source']})")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--json", action="store_true", help="Karşılaştırmayı JSON olarak yaz")
-    parser.add_argument("--db", type=Path, help="Kurgusal örneği belirtilen SQLite dosyasında sakla")
+    parser.add_argument("--json", action="store_true", help="Print the comparison as JSON")
+    parser.add_argument("--db", type=Path, help="Keep the sample records in this SQLite file")
     args = parser.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
     with closing(open_store(args.db or ":memory:")) as db:
-        load_dataset(db, json.loads(EXAMPLE.read_text(encoding="utf-8")))
-        result = comparison(db)
+        # Retain the original quotations when reopening a previously saved Turkish demo.
+        legacy = db.execute("SELECT 1 FROM constructs WHERE id='sira-v1' AND source_statement='p-olcut'").fetchone()
+        if not legacy:
+            load_dataset(db, json.loads(EXAMPLE.read_text(encoding="utf-8")))
+        result = comparison(db, legacy=bool(legacy))
     if args.json:
         print(json.dumps(result, ensure_ascii=False, indent=2))
     else:
